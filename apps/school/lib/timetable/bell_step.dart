@@ -22,8 +22,11 @@ import 'bell_state.dart';
 String daySummary(BDay d) => d.lessons == 0 ? 'No lessons yet' : '${d.lessons == 1 ? '1 lesson' : '${d.lessons} lessons'} · ${hm(d.times.first.starts)} to ${hm(d.end)}';
 
 class BellStep extends StatelessWidget {
-  const BellStep({super.key, required this.c, required this.top});
+  const BellStep({super.key, required this.c, required this.top, this.onSave});
   final BellController c;
+
+  /// Save (keeps what was changed, and stays).
+  final VoidCallback? onSave;
 
   /// The teaching days row, above the grades.
   final Widget top;
@@ -53,6 +56,7 @@ class BellStep extends StatelessWidget {
           top,
           const SizedBox(height: 18),
           _Heading(c: c),
+          if (c.can && (c.changed || c.canUndo || c.canRedo)) ...[const SizedBox(height: 10), _SaveBar(c: c, onSave: onSave)],
           if (!c.can) ...[
             const SizedBox(height: 10),
             const Note('You can look at the bell times here. People who manage the timetable can change them.', tint: Tint.muted),
@@ -94,6 +98,25 @@ class BellStep extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// What is changed and not saved, with Undo, Redo and Save.
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.c, required this.onSave});
+  final BellController c;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const ValueKey('bell-save-bar'),
+    children: [
+      Expanded(child: Text(c.changed ? 'Changed, not saved yet.' : 'Nothing to save.', style: Ex.text(size: 13, color: c.changed ? Ex.ink : kMuted))),
+      Tip(icon: Icons.undo, label: 'Undo', onPressed: c.canUndo ? c.undo : null),
+      Tip(icon: LucideIcons.redo2, label: 'Redo', onPressed: c.canRedo ? c.redo : null),
+      const SizedBox(width: 6),
+      FilledButton(onPressed: c.changed ? onSave : null, child: const Text('Save')),
+    ],
   );
 }
 

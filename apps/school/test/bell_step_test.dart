@@ -15,6 +15,7 @@ import 'package:eduxal_school/timetable/generate_page.dart' show loadGenData;
 import 'package:eduxal_school/timetable/setup_page.dart';
 import 'package:eduxal_school/timetable/solver.dart';
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:eduxal_core/eduxal_core.dart' show ExDialog;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -38,7 +39,7 @@ Future<SchoolCtx> bellSchool({int grades = 9, Map<int, List<String>> more = cons
   return s;
 }
 
-Finder get next => find.byTooltip('Continue');
+Finder get next => find.byTooltip(RegExp(r'^(Save and c|C)ontinue$'));
 Finder get previous => find.byTooltip('Previous');
 
 /// A slot's name in the list (not a button with the same word).
@@ -126,7 +127,7 @@ void main() {
       expect(sent(s).last, 'streams.schedule');
       expect(sent(s).sublist(1, 7), everyElement('periods.create'));
       expect(find.text('Grade 2 of 9'), findsOneWidget);
-      expect(find.text('Copied from Grade 1. Press Continue if it is the same.'), findsOneWidget);
+      expect(find.text('Copied from Grade 1. Press Save and continue if it is the same.'), findsOneWidget);
       expect(find.text('Lesson 4'), findsOneWidget, reason: 'the copy is already filled in');
       for (var g = 2; g <= 9; g++) {
         expect(find.text('Grade $g of 9'), findsOneWidget);
@@ -397,32 +398,89 @@ void main() {
     await rest(t);
   });
 
-  testWidgets('leaving half way saves what was changed, by any way out', (t) async {
+  testWidgets('leaving with changes asks: Stay, Don\'t save, Save; nothing is saved by leaving', (t) async {
     final s = await bellSchool(grades: 3);
     await pumpPage(t, s, const SetupPage());
     await makeDay(t);
-    // by going to another step
-    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    expect(find.byKey(const ValueKey('bell-save-bar')), findsOneWidget);
+    expect(find.text('Changed, not saved yet.'), findsOneWidget);
+    Future<void> toSecondStep() async {
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Who teaches what'));
+      await t.pumpAndSettle();
+    }
+
+    Finder answer(String w) => find.descendant(of: find.byType(ExDialog), matching: find.text(w));
+    // Stay
+    await toSecondStep();
+    expect(find.text('Keep your changes?'), findsOneWidget);
+    await t.tap(answer('Stay'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Who teaches what'));
+    expect(find.text('Step 1 of 6 · Days and bell times'), findsOneWidget);
+    expect(count(s, 'SELECT count(*) FROM periods'), 0, reason: 'nothing saved by leaving');
+    // Don't save
+    await toSecondStep();
+    await t.tap(answer("Don't save"));
     await t.pumpAndSettle();
-    expect(count(s, 'SELECT count(*) FROM periods'), 6);
-    expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), 1, reason: 'only the grade that was changed');
-    // by closing the page: grade 2 is looked at (nothing saved), grade 3 is changed
+    expect(find.text('Step 2 of 6 · Who teaches what'), findsOneWidget);
+    expect(count(s, 'SELECT count(*) FROM periods'), 0);
     await t.pumpWidget(const SizedBox());
     await pumpPage(t, s, const SetupPage());
-    await t.pump(const Duration(seconds: 8));
+    expect(find.text('Changed, not saved yet.'), findsNothing, reason: 'dropped on purpose');
+    // Save
+    await makeDay(t);
+    await toSecondStep();
+    await t.tap(answer('Save'));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('bell-heading')));
-    await t.pumpAndSettle();
-    await tapOn(t, find.text('Grade 3'));
-    await add(t, 'bell-add-lesson', 45);
-    await t.pumpWidget(const SizedBox());
+    expect(find.text('Step 2 of 6 · Who teaches what'), findsOneWidget);
+    expect(count(s, 'SELECT count(*) FROM periods'), 6);
+    expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), 1, reason: 'only the grade that was changed');
+    await rest(t);
+  });
+
+  testWidgets('Undo, Redo and Save on the bar; Save keeps the changes and stays', (t) async {
+    final s = await bellSchool(grades: 3);
+    await pumpPage(t, s, const SetupPage());
+    expect(find.byKey(const ValueKey('bell-save-bar')), findsNothing, reason: 'nothing changed yet');
+    await makeDay(t);
+    expect(find.byTooltip('Undo'), findsOneWidget);
+    // every change is a step: undo them all, the bar says nothing is changed, redo brings them back
+    var guard = 0;
+    while (t.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('bell-save-bar')), matching: find.byType(FilledButton))).onPressed != null && guard++ < 40) {
+      await tapOn(t, find.byTooltip('Undo'));
+    }
+    expect(find.text('Nothing to save.'), findsOneWidget);
+    await tapOn(t, find.byTooltip('Redo'));
+    expect(find.text('Changed, not saved yet.'), findsOneWidget);
+    expect(count(s, 'SELECT count(*) FROM periods'), 0);
+    await tapOn(t, find.descendant(of: find.byKey(const ValueKey('bell-save-bar')), matching: find.text('Save')));
+    expect(find.text('Step 1 of 6 · Days and bell times'), findsOneWidget, reason: 'Save stays');
+    expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), greaterThan(0));
+    expect(find.text('Changed, not saved yet.'), findsNothing);
+    await rest(t);
+  });
+
+  testWidgets('the app going to the background keeps the changes as a draft, never as saved times; they are there when the step opens again', (t) async {
+    final s = await bellSchool(grades: 3);
+    await pumpPage(t, s, const SetupPage());
+    await makeDay(t);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await t.pump();
-    expect(count(s, 'SELECT count(*) FROM streams WHERE schedule IS NOT NULL'), 2, reason: 'grade 2 was only looked at');
-    expect(storedWeek(s, 2).on(1).lessons, 5);
-    expect(storedWeek(s, 0).on(1).lessons, 4);
-    await t.pump(const Duration(seconds: 10));
+    expect(count(s, 'SELECT count(*) FROM periods'), 0, reason: 'not saved');
+    expect(count(s, 'SELECT count(*) FROM changes'), 0, reason: 'nothing sent');
+    await t.pumpWidget(const SizedBox());
+    await pumpPage(t, s, const SetupPage());
+    expect(find.text('Changed, not saved yet.'), findsOneWidget, reason: 'the draft came back');
+    expect(count(s, 'SELECT count(*) FROM periods'), 0);
+    // (the page opens scrolled to the times; the button is pressed as it stands)
+    t.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('bell-save-bar')), matching: find.byType(FilledButton))).onPressed!();
+    await t.pumpAndSettle();
+    expect(count(s, 'SELECT count(*) FROM periods'), 6, reason: 'Save keeps what came back');
+    await t.pumpWidget(const SizedBox());
+    await pumpPage(t, s, const SetupPage());
+    expect(find.text('Changed, not saved yet.'), findsNothing, reason: 'the draft is gone once saved');
+    await rest(t);
   });
 
   testWidgets('read only: others see the times and cannot change them', (t) async {
@@ -589,11 +647,11 @@ void main() {
     // looking at the grades that have times and going on changes nothing
     await go(t);
     expect(find.text('Grade 2 of 3'), findsOneWidget);
-    expect(find.text('Copied from Grade 1. Press Continue if it is the same.'), findsNothing, reason: 'it has times of its own');
+    expect(find.text('Copied from Grade 1. Press Save and continue if it is the same.'), findsNothing, reason: 'it has times of its own');
     expect(find.text('2 West'), findsOneWidget);
     await go(t);
     expect(find.text('Grade 3 of 3'), findsOneWidget);
-    expect(find.text('Copied from Grade 2. Press Continue if it is the same.'), findsOneWidget, reason: 'grade 3 had none');
+    expect(find.text('Copied from Grade 2. Press Save and continue if it is the same.'), findsOneWidget, reason: 'grade 3 had none');
     expect(dump2(s), before);
     expect(count(s, 'SELECT count(*) FROM changes'), 0);
     // Continue on the copy only gives its class the times

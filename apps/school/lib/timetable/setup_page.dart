@@ -19,6 +19,8 @@
 // a school that has filled them goes straight to Review. Making it saves changed lessons a week
 // (allocations.load), then generate_page.dart solves on this device, reviews and saves the draft.
 
+import 'dart:async';
+
 import 'dart:math';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
@@ -41,6 +43,7 @@ import '../screens/office_a_terms.dart' show createAcademicYear;
 import '../screens/office_b_common.dart' show Field, PickField;
 import '../screens/office_days.dart';
 import '../ui/kit.dart';
+import '../ui/leave_guard.dart';
 import '../ui/scope.dart';
 import '../ui/summary.dart';
 import '../screens/grades_class.dart' show rowMenu;
@@ -304,28 +307,75 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     super.didChangeDependencies();
     store = limitsOf(School.of(context));
     limits ??= store.all();
-    _bell ??= BellController(School.of(context))..sync(readBells(School.of(context).db), readDays(School.of(context).db));
+    if (_bell == null) {
+      final c = _bell = BellController(School.of(context))..sync(readBells(School.of(context).db), readDays(School.of(context).db));
+      // changes kept on the device when the app went to the background come back, as changes still to save
+      c.restoreDraft();
+      c.addListener(_guard);
+      _guard();
+    }
+  }
+
+  late final Future<bool> Function() _askFn = _ask;
+
+  /// While there are unsaved bell times, moving to another part of the app asks first.
+  void _guard() {
+    if (bell.changed) {
+      LeaveGuard.set(_askFn);
+    } else {
+      LeaveGuard.clear(_askFn);
+    }
+  }
+
+  /// Leaving the step with changes: Save, Don't save or Stay. True when it is all right to go on.
+  Future<bool> _ask() async {
+    if (_bell == null || !bell.changed || !mounted) return true;
+    final r = await askKeep(context, 'The bell times you changed are not saved yet.');
+    if (!mounted) return false;
+    if (r == 'drop') {
+      bell.discard();
+      return true;
+    }
+    if (r == 'save') {
+      final p = bell.saveChanged();
+      if (p != null) {
+        toast('Not saved. $p', bad: true);
+        return false;
+      }
+      _toastOffline();
+      return true;
+    }
+    return false;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // the app goes to the background: what was changed in the first step is saved, so nothing typed is lost
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) _bell?.saveChanged();
+    // the app goes to the background: what was changed in the first step is kept as a draft on the device (never as saved times)
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) _bell?.keepDraft();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _bell?.saveChanged();
+    LeaveGuard.clear(_askFn);
+    _bell?.keepDraft();
     _bell?.dispose();
     super.dispose();
   }
 
-  /// Opens a step. Leaving the first one saves the grades that were changed.
-  void _go(int i) {
+  /// Opens a step. Leaving the first one with changes asks.
+  Future<void> _go(int i) async {
     if (i == step) return;
-    if (step == 0) _saveBells();
-    setState(() => step = i);
+    if (step == 0) {
+      if (!await _ask()) return;
+      _toastOffline();
+    }
+    if (mounted) setState(() => step = i);
+  }
+
+  /// Save, in the first step: keeps the grades that were changed, and stays.
+  void _saveNow() {
+    _saveBells();
   }
 
   /// Saves the changed grades; says so when one cannot be saved.
@@ -356,6 +406,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     if (step == 0 && bell.grade != null) {
       final p = bell.commit(bell.at);
       if (p != null) return toast(p, bad: true);
+      // Save and continue keeps every grade that was changed
+      if (bell.changed) _saveBells();
       if (!bell.lastGrade) {
         bell.jump(bell.at + 1);
         return _toTop();
@@ -567,15 +619,25 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               ),
           ],
         );
-        return PopScope(
-          canPop: step == 0,
-          onPopInvokedWithResult: (popped, _) {
-            if (!popped) _go(step - 1);
+        return ListenableBuilder(
+          listenable: bell,
+          builder: (context, _) => PopScope(
+          canPop: step == 0 && !bell.changed,
+          onPopInvokedWithResult: (popped, _) async {
+            if (popped) return;
+            if (step == 0) {
+              if (await _ask() && mounted) {
+                await WidgetsBinding.instance.endOfFrame;
+                if (mounted) unawaited(Navigator.of(context).maybePop());
+              }
+              return;
+            }
+            unawaited(_go(step - 1));
           },
           child: DrillPage(
             title: 'Make a timetable',
             subtitle: 'Step ${step + 1} of ${_steps.length} · ${_steps[step]}',
-            nav: StepNav(first: step == 0 && bell.firstGrade, last: last, onPrevious: _previous, onNext: _next, onSave: () => _make(d), nextTip: 'Continue'),
+            nav: StepNav(first: step == 0 && bell.firstGrade, last: last, onPrevious: _previous, onNext: _next, onSave: () => _make(d), nextTip: step == 0 ? 'Save and continue' : 'Continue'),
             rail: wide ? narrow([steps]) : const [],
             children: [
               if (!wide) _StepDots(step: step, missing: missing, onTap: _go),
@@ -587,6 +649,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               ...body,
             ],
           ),
+        ),
         );
       },
     );
@@ -613,6 +676,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     return [
       BellStep(
         c: bell,
+        onSave: _saveNow,
         top: Group(title: 'Teaching days', top: 0, children: [teachingDaysItem(context, d.days)]),
       ),
       if (missing.isNotEmpty && bell.grade != null && !bell.changed && !bell.can)

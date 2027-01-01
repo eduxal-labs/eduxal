@@ -3,9 +3,14 @@
 //
 // A grade whose classes already have bell times opens as they are. A grade with none opens as a copy of
 // the grade before it (the first one of all: of the first grade that has some, or an empty week).
-// Continue saves the grade; leaving the step in any other way saves the grades that were changed.
+// Save (or Save and continue) keeps what was changed; nothing is kept by leaving: leaving with changes asks. Every change is a step of Undo. The app
+// going to the background keeps the changes as a draft on the device (never as saved times), and they are there when the step opens again.
+
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+
+import '../session.dart';
 
 import '../data/days.dart';
 import '../data/ids.dart';
@@ -45,6 +50,112 @@ class BellController extends ChangeNotifier {
 
   /// What was changed and not saved yet, by grade.
   final drafts = <String, BellView>{};
+
+  /// The steps of Undo and Redo: what [drafts] was before each change.
+  final _undo = <Map<String, BellView>>[];
+  final _redo = <Map<String, BellView>>[];
+
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  void _snap() {
+    _undo.add(Map.of(drafts));
+    if (_undo.length > 200) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  void undo() {
+    if (_undo.isEmpty) return;
+    _redo.add(Map.of(drafts));
+    drafts
+      ..clear()
+      ..addAll(_undo.removeLast());
+    notifyListeners();
+  }
+
+  void redo() {
+    if (_redo.isEmpty) return;
+    _undo.add(Map.of(drafts));
+    drafts
+      ..clear()
+      ..addAll(_redo.removeLast());
+    notifyListeners();
+  }
+
+  /// Drops every unsaved change.
+  void discard() {
+    drafts.clear();
+    _undo.clear();
+    _redo.clear();
+    _forget();
+    notifyListeners();
+  }
+
+  // ---------- the draft kept on the device ----------
+
+  String get _key => 'bells:draft:${s.id}';
+
+  static Map<String, Object?> _week(BWeek w) => {
+    'd': [
+      for (final d in w.days)
+        {
+          's': d.start,
+          'l': [
+            for (final x in d.slots) [x.kind, x.minutes, x.name, x.gap],
+          ],
+        },
+    ],
+  };
+
+  static BWeek _unweek(Object? j) => BWeek([
+    for (final d in (j as Map)['d'] as List)
+      BDay(
+        (d as Map)['s'] as int,
+        [
+          for (final x in d['l'] as List) BSlot((x as List)[0] as int, x[1] as int, name: x[2] as String?, gap: x[3] as int),
+        ],
+      ),
+  ]);
+
+  /// Keeps what was changed and not saved as a draft on this device (the app is going to the background). Never as saved times.
+  void keepDraft() {
+    final touched = {for (final e in drafts.entries) if (e.value.touched) e.key: e.value};
+    if (touched.isEmpty) return _forget();
+    try {
+      session.user.put(
+        _key,
+        jsonEncode({
+          for (final e in touched.entries) e.key: {'w': _week(e.value.week), 'o': {for (final o in e.value.own.entries) o.key: _week(o.value)}},
+        }),
+      );
+    } catch (_) {}
+  }
+
+  void _forget() {
+    try {
+      session.user.put(_key, null);
+    } catch (_) {}
+  }
+
+  /// Takes back a draft kept on the device, for the grades that are still there. Returns whether there was one.
+  bool restoreDraft() {
+    try {
+      final raw = session.user.get(_key);
+      if (raw == null) return false;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      var any = false;
+      for (final e in m.entries) {
+        if (!grades.any((g) => g.id == e.key) || drafts.containsKey(e.key)) continue;
+        final v = e.value as Map;
+        drafts[e.key] = BellView(_unweek(v['w']), {for (final o in (v['o'] as Map).entries) o.key as String: _unweek(o.value)}, touched: true);
+        any = true;
+      }
+      return any;
+    } catch (_) {
+      _forget();
+      return false;
+    }
+  }
 
   /// The grade shown, the class chosen (null: all classes), the weekday tab.
   int at = 0;
@@ -186,6 +297,7 @@ class BellController extends ChangeNotifier {
       }
       next = v.with_(own: own, touched: true);
     }
+    _snap();
     drafts[grade!.id] = next;
     notifyListeners();
   }
@@ -200,6 +312,7 @@ class BellController extends ChangeNotifier {
     final k = klass;
     if (k == null || grade == null) return;
     final v = view();
+    _snap();
     drafts[grade!.id] = v.with_(own: {...v.own}..remove(k), touched: true);
     notifyListeners();
   }
@@ -256,6 +369,9 @@ class BellController extends ChangeNotifier {
       return e.words;
     }
     drafts.remove(g.id);
+    _undo.clear();
+    _redo.clear();
+    if (drafts.values.every((d) => !d.touched)) _forget();
     if (plan.actions.isNotEmpty) {
       final online = sendBells(s.sync, plan.actions, what: 'Bell times for ${g.name}');
       if (!online) lastOffline = true;
@@ -267,17 +383,14 @@ class BellController extends ChangeNotifier {
   /// Set when the last save waited for a connection.
   bool lastOffline = false;
 
-  /// Saves the grades that were changed, in school order. Returns the words of the first problem, if any.
+  /// Saves the grades that were changed, in school order. What cannot be saved stays as it is, to be put right. Returns the words of the first problem, if any.
   String? saveChanged() {
     String? problem;
     for (var i = 0; i < grades.length; i++) {
       final d = drafts[grades[i].id];
       if (d == null || !d.touched) continue;
       final p = commit(i);
-      if (p != null) {
-        drafts.remove(grades[i].id);
-        problem ??= '${grades[i].name}: $p';
-      }
+      if (p != null) problem ??= '${grades[i].name}: $p';
     }
     return problem;
   }
@@ -288,8 +401,8 @@ class BellController extends ChangeNotifier {
   String? note(int i) {
     final v = view(i);
     if (!can) return null;
-    if (v.touched) return 'Changed. Press Continue to save it.';
-    if (v.copiedFrom != null) return 'Copied from ${v.copiedFrom}. Press Continue if it is the same.';
+    if (v.touched) return 'Changed, not saved yet. Press Save, or Save and continue.';
+    if (v.copiedFrom != null) return 'Copied from ${v.copiedFrom}. Press Save and continue if it is the same.';
     return null;
   }
 

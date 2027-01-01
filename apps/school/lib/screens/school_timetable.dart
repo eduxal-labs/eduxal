@@ -256,18 +256,7 @@ class _TimetablePageState extends State<TimetablePage> {
   Future<bool> _ask() async {
     final e = _edit;
     if (e == null || !e.dirty || !mounted) return true;
-    final r = await showExDialog<String>(
-      context: context,
-      builder: (c) => ExDialog(
-        title: const Text('Keep your changes?'),
-        content: Text('${e.summary}.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, 'stay'), child: const Text('Stay')),
-          TextButton(onPressed: () => Navigator.pop(c, 'drop'), child: const Text("Don't save")),
-          FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Save')),
-        ],
-      ),
-    );
+    final r = await askKeep(context, '${e.summary}.');
     if (!mounted) return false;
     if (r == 'drop') {
       _cancel();
