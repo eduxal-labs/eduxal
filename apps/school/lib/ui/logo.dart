@@ -23,7 +23,7 @@ Future<Uint8List?> _logo(String id, int stamp) => _logos.putIfAbsent('$id-$stamp
     final bytes = await api.logo(id);
     await dir.create(recursive: true);
     await for (final old in dir.list()) {
-      if (old.path.split('/').last.startsWith('$id-')) await old.delete();
+      if (old.uri.pathSegments.last.startsWith('$id-')) await old.delete();
     }
     await file.writeAsBytes(bytes);
     return bytes;
