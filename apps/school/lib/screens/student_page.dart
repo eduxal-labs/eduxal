@@ -77,6 +77,13 @@ class StudentPage extends StatefulWidget {
 class _StudentPageState extends State<StudentPage> {
   late String _tab = widget.tab ?? studentTabMemory[widget.student] ?? 'overview';
 
+  @override
+  void didUpdateWidget(StudentPage old) {
+    super.didUpdateWidget(old);
+    // a link that asks for another tab, or for another student, is followed
+    if (old.student != widget.student || (widget.tab != null && old.tab != widget.tab)) _tab = widget.tab ?? studentTabMemory[widget.student] ?? 'overview';
+  }
+
   void _pick(String v) {
     studentTabMemory[widget.student] = v;
     setState(() => _tab = v);

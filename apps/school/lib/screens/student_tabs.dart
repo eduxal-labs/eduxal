@@ -229,7 +229,6 @@ class OverviewTab extends StatelessWidget {
     final r = o.report;
 
     final attention = <Attention>[
-      for (final c in o.conditions.where((c) => (c['severity'] as int? ?? 0) >= 2)) (text: 'Critical condition · ${c['name'] ?? 'see below'}', tone: Tone.bad),
       if (o.toReview > 0) (text: '${plural(o.toReview, 'result')} to review', tone: Tone.wait),
       if (current == null && status == 0) (text: 'Not placed in a class', tone: Tone.wait),
       if (boarding && status == 0 && boarder && d.bed == null) (text: 'Boarder with no bed yet', tone: Tone.wait),
@@ -248,8 +247,18 @@ class OverviewTab extends StatelessWidget {
         ? null
         : Group(
             title: 'For emergencies',
-            top: 20,
-            children: [for (final c in o.conditions) Item(icon: Icons.warning_amber_rounded, tint: Tint.amber, title: c['name'] as String? ?? 'Condition', meta: c['notes'] as String?)],
+            top: 0,
+            children: [
+              for (final c in o.conditions)
+                Item(
+                  icon: Icons.warning_amber_rounded,
+                  tint: (c['severity'] as int? ?? 0) >= 2 ? Tint.red : Tint.amber,
+                  title: c['name'] as String? ?? 'Condition',
+                  tag: (c['severity'] as int? ?? 0) >= 2 ? 'Critical' : null,
+                  tagTint: Tint.red,
+                  meta: c['notes'] as String?,
+                ),
+            ],
           );
     final absences = o.absences.isEmpty ? null : _Absences(rows: o.absences);
     final mayFees = a.anywhere('invoices', 'statement') || a.anywhere('invoices', 'charge');
@@ -311,8 +320,8 @@ class OverviewTab extends StatelessWidget {
 
     final left = <Widget>[
       NeedsAttention(attention),
-      KeyFacts(facts),
       ?health,
+      KeyFacts(facts),
       ?absences,
       ?house,
       recordsOfStudent(context, student),
@@ -420,7 +429,6 @@ class GuardiansTab extends StatelessWidget {
     return Group(
       title: '',
       top: 8,
-      count: d.guardians.length + d.pending.length,
       trailing: canLink ? PlusButton(tooltip: 'Invite a guardian', onPressed: () => addGuardianPage(context, student, name), make: Make('guardians', context: {'student': student})) : null,
       children: [
         for (final g in d.guardians)

@@ -42,7 +42,6 @@ class StatsStrip extends StatelessWidget {
 
   Widget _build(BuildContext context, bool wide, double grow) {
     final cells = <Widget>[
-      ?lead,
       for (final t in tiles) _Cell(value: t.value, label: t.label, tint: t.tint, spark: t.picture is Spark ? t.picture as Spark : null, hint: t.sub, onTap: t.onTap ?? () => _charts(context), wide: wide),
       for (final m in minis) _Cell(value: m.value, label: m.label, tint: m.tint, onTap: m.onTap ?? () => _charts(context), wide: wide),
     ];
@@ -53,7 +52,8 @@ class StatsStrip extends StatelessWidget {
       child: wide
           ? Row(
               children: [
-                for (final (i, c) in cells.indexed) ...[if (i > 0) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(flex: lead != null && i == 0 ? 2 : 1, child: c)],
+                if (lead != null) Expanded(flex: 2, child: lead!),
+                for (final (i, c) in cells.indexed) ...[if (i > 0 || lead != null) const VerticalDivider(width: 1, indent: 16, endIndent: 16, color: kLine), Expanded(child: c)],
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: charts),
               ],
             )
@@ -61,8 +61,9 @@ class StatsStrip extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
+                if (lead != null) SizedBox(width: 204 * grow, child: lead),
                 Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: charts)),
-                for (final (i, c) in cells.indexed) SizedBox(width: (lead != null && i == 0 ? 176 : 118) * grow, child: c),
+                for (final c in cells) SizedBox(width: 118 * grow, child: c),
               ],
             ),
     );

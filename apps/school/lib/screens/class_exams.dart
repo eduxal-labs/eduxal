@@ -37,6 +37,9 @@ class ClassExam {
     if (!isBlendType(type)) dateRange(starts, ends),
     if (size > 0) sat == 0 ? 'no marks yet' : '$sat of $size have marks',
   ].join(' · ');
+
+  /// What is said on the right of the row: the class's mean once there is one.
+  String? get right => mean == null ? null : 'Mean ${mean!.round()}%';
 }
 
 /// The term's exams that [stream] sits. [term] is a hex id; the term of today when not given.
@@ -51,7 +54,8 @@ List<ClassExam> classExams(Db db, String stream, {String? term}) {
   final out = <ClassExam>[];
   for (final e in db.select('SELECT id, name, type, kind, status, starts, ends FROM exams WHERE term = ? ORDER BY starts, name', [bytesOf(t)])) {
     final id = hexOf(e['id']);
-    if (!gradesOfExam(db, id).contains(g)) continue;
+    final reported = db.count('SELECT count(*) FROM reports WHERE exam = ? AND stream = ?', [e['id'], st]) > 0;
+    if (!reported && !gradesOfExam(db, id).contains(g)) continue;
     final sat = db.count(
       '''SELECT count(DISTINCT r.student) FROM results r JOIN papers p ON p.id = r.item
          WHERE p.exam = ? AND r.status > 0 AND r.student IN (SELECT student FROM placements WHERE stream = ? AND "left" IS NULL)''',
@@ -117,8 +121,10 @@ class ClassExamsTab extends StatelessWidget {
                     icon: Icons.description_outlined,
                     tint: e.done ? Tint.teal : Tint.ink,
                     title: e.name,
+                    tag: e.state,
+                    tagTint: e.done ? Tint.teal : Tint.muted,
                     meta: e.line,
-                    right: e.mean == null ? e.state : '${e.state} · mean ${e.mean!.round()}%',
+                    right: e.right,
                     rightTint: e.done ? Tint.teal : Tint.muted,
                     onTap: grade == null ? null : () => go(context, ExamGradePage(exam: e.id, grade: grade, stream: stream, only: true)),
                   ),
@@ -131,7 +137,10 @@ class ClassExamsTab extends StatelessWidget {
   );
 }
 
-/// Report cards, one row per exam (and class when [byClass]); a tap opens the class's reports.
+/// What a report set is waiting for, in a few words.
+String _reportLine(ReportSet x) => x.allPublished ? '${plural(x.reports, 'report card')}' : (x.marking ? '${x.results} of ${x.students} results in' : '${x.comments} of ${x.reports} comments written');
+
+/// Report cards: of one class, one row per exam; of a grade ([byClass]), a group per exam with a row per class. A tap opens the class's reports.
 class ReportCards extends StatelessWidget {
   const ReportCards({super.key, required this.sets, required this.byClass});
   final List<ReportSet> sets;
@@ -139,6 +148,10 @@ class ReportCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget row(ReportSet x, String title) => Item(icon: LucideIcons.fileText, tint: x.tint, title: title, meta: _reportLine(x), right: x.state, rightTint: x.tint, onTap: () => go(context, ClassReportsPage(set: x)));
+    if (!byClass) {
+      return Group(title: 'Report cards', top: 20, count: sets.length, children: [for (final x in sets) row(x, x.examName)]);
+    }
     final by = <String, List<ReportSet>>{};
     for (final x in sets) {
       by.putIfAbsent(x.examName, () => []).add(x);
@@ -146,24 +159,7 @@ class ReportCards extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final e in by.entries)
-          Group(
-            title: byClass ? '${e.key == 'Term report' ? 'Term' : e.key} report cards' : 'Report cards · ${e.key == 'Term report' ? 'Term' : e.key}',
-            top: 20,
-            count: byClass ? e.value.length : null,
-            children: [
-              for (final x in e.value)
-                Item(
-                  icon: LucideIcons.fileText,
-                  tint: x.tint,
-                  title: byClass ? x.cls : 'Report cards',
-                  meta: '${x.results} of ${x.students} results · ${x.comments} of ${x.reports} comments',
-                  right: x.state,
-                  rightTint: x.tint,
-                  onTap: () => go(context, ClassReportsPage(set: x)),
-                ),
-            ],
-          ),
+        for (final e in by.entries) Group(title: '${e.key} report cards', top: 20, count: e.value.length, children: [for (final x in e.value) row(x, x.cls)]),
       ],
     );
   }
