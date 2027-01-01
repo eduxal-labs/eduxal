@@ -102,6 +102,7 @@ class GradeGradingPage extends StatelessWidget {
 
       return DrillPage(
         title: d.name,
+        named: true,
         subtitle: 'Grading of its subjects',
         children: [
           Group(title: 'The whole grade', children: [row('Overall grade', null, Icons.leaderboard_outlined)]),
@@ -360,6 +361,7 @@ class _ScalePageState extends State<ScalePage> {
     final saved = _own && !_changed;
     return DrillPage(
       title: _title,
+      named: true,
       subtitle: 'Grading in $_gradeName',
       action: 'Save grading',
       onAction: _changed && problem == null ? _save : null,
