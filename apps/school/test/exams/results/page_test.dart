@@ -167,7 +167,7 @@ void main() {
     await pumpShell(t, sid, size: const Size(390, 844));
     if (find.text('Exams').evaluate().isEmpty) {
       await tap(t, find.text('Academics'));
-      if (find.text('Exams').evaluate().isEmpty) await tap(t, find.text('Term 1'));
+      if (find.text('Exams').evaluate().isEmpty) await tap(t, find.text('Term 1').evaluate().isNotEmpty ? find.text('Term 1') : find.text('Term I'));
     }
     await tap(t, find.text('Exams'));
     await tap(t, find.text('Mid term'));

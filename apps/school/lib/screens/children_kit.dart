@@ -187,10 +187,16 @@ class TableCard extends StatelessWidget {
     this.top = 22,
     this.icon = Icons.description_outlined,
     this.tints,
+    this.gradeCol,
+    this.swatches,
   });
   final String title;
   final List<Col> cols;
   final List<List<String>> rows;
+
+  /// The column that holds a grade (A-, EE1), and the swatch each row's grade is shown in (null: plain): the grade is a chip in its colour.
+  final int? gradeCol;
+  final List<int?>? swatches;
   final void Function(int i)? onTap;
   final String? empty;
   final double top;
@@ -212,7 +218,8 @@ class TableCard extends StatelessWidget {
               icon: icon,
               tint: tints?[i] ?? Tint.ink,
               title: rows[i].first,
-              meta: [for (var j = 1; j < rows[i].length - (cols.last.end ? 1 : 0); j++) rows[i][j]].where((x) => x.isNotEmpty).join(' · '),
+              meta: [for (var j = 1; j < rows[i].length - (cols.last.end ? 1 : 0); j++) if (!(gradeCol == j && rows[i][j].isNotEmpty && swatches?[i] != null)) rows[i][j]].where((x) => x.isNotEmpty).join(' · '),
+              trailing: gradeCol != null && rows[i][gradeCol!].isNotEmpty && swatches?[i] != null ? GradeChip(rows[i][gradeCol!], swatchNumber: swatches![i], small: true) : null,
               right: cols.last.end ? rows[i].last : null,
               rightTint: Tint.ink,
               onTap: onTap == null ? null : () => onTap!(i),
@@ -220,14 +227,16 @@ class TableCard extends StatelessWidget {
         ],
       );
     }
-    Widget line(List<String> cells, {bool head = false}) => Row(
+    Widget line(List<String> cells, {bool head = false, int? row}) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var j = 0; j < cols.length; j++) ...[
           if (j > 0) const SizedBox(width: 12),
           Expanded(
             flex: cols[j].flex,
-            child: Text(
+            child: !head && row != null && j == gradeCol && cells[j].isNotEmpty && swatches?[row] != null
+                ? Align(alignment: Alignment.centerLeft, child: GradeChip(cells[j], swatchNumber: swatches![row], small: true))
+                : Text(
               cells[j],
               softWrap: !head,
               overflow: head ? TextOverflow.fade : null,
@@ -261,7 +270,7 @@ class TableCard extends StatelessWidget {
               for (var i = 0; i < rows.length; i++)
                 InkWell(
                   onTap: onTap == null ? null : () => onTap!(i),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: line(rows[i])),
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: line(rows[i], row: i)),
                 ),
             ],
     );

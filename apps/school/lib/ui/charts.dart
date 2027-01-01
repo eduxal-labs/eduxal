@@ -306,18 +306,6 @@ class Viz {
   Color get good => dark ? const Color(0xFF4FD1B5) : Ex.tealInk;
   Color get bad => dark ? const Color(0xFFFF8A80) : Ex.redInk;
 
-  static const _light = [Color(0xFF0072B2), Color(0xFF56B4E9), Color(0xFFF0B000), Color(0xFFD55E00)];
-  static const _dark = [Color(0xFF4DA3E0), Color(0xFF8CCBF2), Color(0xFFF2C14E), Color(0xFFF08040)];
-
-  /// The colour of band [i] of [n], 0 the best: blue through yellow to vermillion. Never relied on alone: bands are named where they are drawn.
-  Color band(int i, int n) {
-    final p = dark ? _dark : _light;
-    if (n <= 1) return p.first;
-    final t = i / (n - 1) * (p.length - 1);
-    final a = t.floor().clamp(0, p.length - 1), b = (a + 1).clamp(0, p.length - 1);
-    return Color.lerp(p[a], p[b], t - a)!;
-  }
-
   /// A text colour that reads on [c].
   Color on(Color c) => c.computeLuminance() > 0.38 ? const Color(0xFF111633) : Colors.white;
 

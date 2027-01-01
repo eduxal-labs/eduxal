@@ -65,7 +65,8 @@ void main() {
     addTearDown(f.deleteSync);
     final text = Process.runSync('pdftotext', ['-layout', f.path, '-']).stdout as String;
     expect(text, contains('4 Blue'));
-    expect(text, contains('Mon 1 Feb'));
+    // the exam of the fixture starts on 1 February of next year: the weekday is that year's
+    expect(text, contains('${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][DateTime.utc(DateTime.now().year + 1, 2, 1).weekday - 1]} 1 Feb'));
     expect(text, contains('08:00-10:00'));
     expect(text, contains('Invigilators'));
     expect(text, contains('Mathematics'));

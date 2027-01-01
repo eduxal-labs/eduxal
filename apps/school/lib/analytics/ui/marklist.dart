@@ -134,15 +134,14 @@ class _MarkListState extends State<MarkList> {
         final miss = s.misses.where((m) => m.subject == subject).toList();
         return cell(Text(miss.isEmpty ? '' : (miss.every((m) => m.absent) ? 'abs' : 'none'), style: Ex.text(size: 12, color: v.muted, weight: FontWeight.w600)), w);
       }
-      final bands = widget.scale.ordered(subject);
-      final i = bands.indexWhere((b) => b.id == l.band?.id);
-      final bg = i < 0 ? null : v.band(i, bands.length).withValues(alpha: 0.2);
+      final i = l.band == null ? null : widget.scale.swatchOf(l.band!);
+      final bg = i == null ? null : swatchTint(i, 0.3);
       return cell(
         Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text((l.score / 100).toStringAsFixed(0), style: Ex.text(size: 14, weight: FontWeight.w700, color: v.ink)),
-            if (l.band != null) Text(l.band!.label, style: Ex.text(size: 11, weight: FontWeight.w700, color: v.muted)),
+            if (l.band != null) Text(l.band!.label, style: Ex.text(size: 11, weight: FontWeight.w800, color: v.ink)),
           ],
         ),
         w,
@@ -150,7 +149,6 @@ class _MarkListState extends State<MarkList> {
       );
     }
 
-    final scaleBands = widget.scale.ordered();
     return Semantics(
       container: true,
       label: 'Mark list of ${rows.length} students',
@@ -194,18 +192,7 @@ class _MarkListState extends State<MarkList> {
                             MarkCol.mean => cell(Text(r.s.mean == null ? '' : pc(r.s.mean, digits: 1), style: Ex.text(size: 14, weight: FontWeight.w700, color: v.ink)), c.$3),
                             MarkCol.grade => () {
                               final b = r.s.band;
-                              final i = scaleBands.indexWhere((x) => x.id == b?.id);
-                              final col = i < 0 ? null : v.band(i, scaleBands.length);
-                              return cell(
-                                b == null
-                                    ? const SizedBox.shrink()
-                                    : Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(6)),
-                                        child: Text(b.label, maxLines: 1, style: Ex.text(size: 13, weight: FontWeight.w800, color: col == null ? v.ink : v.on(col))),
-                                      ),
-                                c.$3,
-                              );
+                              return cell(b == null ? const SizedBox.shrink() : GradeChip(b.label, swatchNumber: widget.scale.swatchOf(b)), c.$3);
                             }(),
                             MarkCol.points => cell(Text(r.s.hasMarks ? '${r.s.points}' : '', style: Ex.text(size: 14, color: v.ink)), c.$3),
                             MarkCol.position => cell(Text(r.s.rank == null ? '' : '${r.s.rank} of ${r.s.cohort}', style: Ex.text(size: 13.5, weight: FontWeight.w600, color: v.ink)), c.$3),

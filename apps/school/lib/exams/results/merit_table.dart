@@ -178,16 +178,8 @@ class _MeritTableState extends State<MeritTable> {
   Widget _row(BuildContext context, Viz v, MeritLine line, int i, List<_Col> cols, double frozenW, double posW, double nameW, bool showPos, double rowH) {
     final r = line.row;
     final l = widget.list;
-    final band = l.g.scale.ordered();
-    Widget gradeChip(String label) {
-      final at = band.indexWhere((b) => b.label == label);
-      final color = at < 0 ? v.track : v.band(at, band.length);
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-        child: Text(label, style: Ex.text(size: 12.5, weight: FontWeight.w700, color: at < 0 ? v.ink : v.on(color))),
-      );
-    }
+    final scale = l.g.scale;
+    Widget gradeChip(String label) => GradeChip(label, swatchNumber: scale.swatchByLabel(label));
 
     final bg = i.isOdd ? v.scale(0.04) : v.surface;
     final cells = <Widget>[];
@@ -209,7 +201,7 @@ class _MeritTableState extends State<MeritTable> {
         case 'grade':
           child = r.grade == null ? _dash(v) : gradeChip(r.grade!);
         default:
-          child = _cell(v, r.cells[c.id] ?? MeritCell.empty);
+          child = _cell(v, r.cells[c.id] ?? MeritCell.empty, c.id);
       }
       cells.add(Container(width: c.width, alignment: Alignment.center, child: child));
     }
@@ -255,7 +247,7 @@ class _MeritTableState extends State<MeritTable> {
 
   Widget _dash(Viz v) => Text('—', style: Ex.text(size: 14, color: v.muted));
 
-  Widget _cell(Viz v, MeritCell c) {
+  Widget _cell(Viz v, MeritCell c, String subject) {
     switch (c.state) {
       case CellState.none:
         return const SizedBox.shrink();
@@ -270,7 +262,7 @@ class _MeritTableState extends State<MeritTable> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(text, style: Ex.text(size: 14.5, weight: FontWeight.w600, color: v.ink)),
-            Text(c.label!, style: Ex.text(size: 11, weight: FontWeight.w600, color: v.muted)),
+            GradeChip(c.label!, swatchNumber: widget.list.g.scale.swatchByLabel(c.label, subject), small: true),
           ],
         );
     }

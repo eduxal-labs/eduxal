@@ -25,7 +25,6 @@ class GradePart extends StatelessWidget {
     if (e == null || gid == null) return const SizedBox.shrink();
     final g = c.lens.grade(e, gid);
     if (g == null) return const Padding(padding: EdgeInsets.only(top: 20), child: Note('This exam has no marks for this grade.', tint: Tint.muted));
-    final v = Viz.of(context);
     final ex = c.ds.exam(e)!;
     final beforeExam = c.lens.before(e, gid);
     final prev = beforeExam == null ? null : c.lens.grade(beforeExam.id, gid);
@@ -97,9 +96,9 @@ class GradePart extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              StackRow(label: c.ds.examTitle(ex), sub: students(g.stat.n), parts: bandParts(v, g.scale, g.bands)),
-              if (prev != null && beforeExam != null) StackRow(label: c.ds.examTitle(beforeExam), sub: students(prev.stat.n), parts: bandParts(v, prev.scale, prev.bands)),
-              if (ly != null) StackRow(label: '${c.ds.examTitle(ly.exam)} last year', sub: students(ly.grade.stat.n), parts: bandParts(v, ly.grade.scale, ly.grade.bands)),
+              StackRow(label: c.ds.examTitle(ex), sub: students(g.stat.n), parts: bandParts(g.scale, g.bands)),
+              if (prev != null && beforeExam != null) StackRow(label: c.ds.examTitle(beforeExam), sub: students(prev.stat.n), parts: bandParts(prev.scale, prev.bands)),
+              if (ly != null) StackRow(label: '${c.ds.examTitle(ly.exam)} last year', sub: students(ly.grade.stat.n), parts: bandParts(ly.grade.scale, ly.grade.bands)),
               const SizedBox(height: 6),
               BandKey(g.scale),
             ],

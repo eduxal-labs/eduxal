@@ -10,7 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../analytics/cohort.dart';
 import '../../analytics/merit.dart';
 import '../../analytics/model.dart';
-import '../../analytics/pdf.dart' show pdfTheme;
+import '../../analytics/pdf.dart' show pdfGradeChip, pdfTheme;
 import '../../screens/fin_pdf.dart' as fin show xlsxOf;
 
 final _ink = PdfColor.fromInt(0xFF141A4A);
@@ -118,7 +118,7 @@ Future<Uint8List> meritPdf(MeritPrint p) async {
     ],
   );
 
-  pw.Widget markCell(MeritCell c) {
+  pw.Widget markCell(MeritCell c, String subject) {
     switch (c.state) {
       case CellState.none:
         return cellBox(pw.SizedBox());
@@ -129,7 +129,7 @@ Future<Uint8List> meritPdf(MeritPrint p) async {
       case CellState.mark:
         final s = '${meritNumber(c.value)}${c.partial ? '*' : ''}';
         if (!p.grades || c.label == null) return cellBox(text(s));
-        return cellBox(pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [text(s), text(c.label!, color: _muted, size: gradeSize)]));
+        return cellBox(pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [text(s), pw.SizedBox(height: 1.5), pdfGradeChip(c.label!, l.g.scale.swatchByLabel(c.label, subject), size: gradeSize, bold: false)]));
     }
   }
 
@@ -145,13 +145,13 @@ Future<Uint8List> meritPdf(MeritPrint p) async {
           cellBox(text(r.student.name, bold: true, align: pw.TextAlign.left), align: pw.Alignment.centerLeft),
           cellBox(text('${r.student.number}', color: _muted, align: pw.TextAlign.left), align: pw.Alignment.centerLeft),
           if (classes) cellBox(text(r.className, color: _muted, align: pw.TextAlign.left), align: pw.Alignment.centerLeft),
-          for (final c in l.cols) markCell(r.cells[c.id] ?? MeritCell.empty),
+          for (final c in l.cols) markCell(r.cells[c.id] ?? MeritCell.empty, c.id),
           if (l.whole)
             cellBox(l.comparable || r.total == null
                 ? text(r.total == null ? '-' : meritNumber(r.total), bold: true)
                 : pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [text(meritNumber(r.total), bold: true), text('/${meritNumber(r.possible)}', color: _muted, size: gradeSize)])),
           if (showMean) cellBox(text(r.mean == null ? '-' : (r.mean! / 100).toStringAsFixed(1))),
-          if (l.whole) cellBox(text(r.grade ?? '-', bold: true)),
+          if (l.whole) cellBox(r.grade == null ? text('-', bold: true) : pdfGradeChip(r.grade!, l.g.scale.swatchByLabel(r.grade), size: gradeSize + 1)),
         ],
       ),
     );

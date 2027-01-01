@@ -238,7 +238,7 @@ class KidView {
       KeyFact('Fees balance', s.amount(balance), tone: overdue.isNotEmpty ? Tone.bad : (balance > 0 ? Tone.wait : Tone.ok), onTap: () => openFees(context, k.id)),
       rep == null
           ? KeyFact('Report card', 'Not out yet', onTap: () => openReport(context, k.id))
-          : KeyFact(rep.title, rep.band.isNotEmpty ? rep.band : rep.meanText, onTap: () => openReport(context, k.id)),
+          : KeyFact(rep.title, rep.band.isNotEmpty ? rep.band : rep.meanText, gradeSwatch: rep.band.isNotEmpty ? rep.bandSwatch : null, onTap: () => openReport(context, k.id)),
       last == null
           ? const KeyFact('Latest work', 'None yet')
           : KeyFact('Latest work · ${last.title}', score(last.score, last.marks), onTap: () => openResult(context, k.id, last.item)),

@@ -135,9 +135,9 @@ class OverviewPart extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              StackRow(label: c.ds.examTitle(ex), sub: students(stat.n), parts: bandParts(v, g.scale, cr?.bands ?? g.bands)),
+              StackRow(label: c.ds.examTitle(ex), sub: students(stat.n), parts: bandParts(g.scale, cr?.bands ?? g.bands)),
               if (prev != null && before != null)
-                StackRow(label: c.ds.examTitle(before), sub: students((cr == null ? prev.stat.n : prev.classes[sel.cls]?.stat.n) ?? 0), parts: bandParts(v, prev.scale, (cr == null ? prev.bands : prev.classes[sel.cls]?.bands) ?? const {})),
+                StackRow(label: c.ds.examTitle(before), sub: students((cr == null ? prev.stat.n : prev.classes[sel.cls]?.stat.n) ?? 0), parts: bandParts(prev.scale, (cr == null ? prev.bands : prev.classes[sel.cls]?.bands) ?? const {})),
               const SizedBox(height: 6),
               BandKey(g.scale),
             ],

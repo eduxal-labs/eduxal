@@ -16,6 +16,7 @@ import '../../proto/actions.pb.dart';
 import '../../ui/kit.dart';
 import '../../ui/scope.dart';
 import 'fields.dart';
+import 'grade_colour.dart';
 
 /// "A to E, 12 grades": what a scale is in a few words.
 String scaleWords(List<ScaleBand> scale) {
@@ -155,11 +156,14 @@ void _retire(Db db, dynamic l, String grade, String? subject, {bool all = false}
 // One scale
 
 class _Row {
-  _Row(this.label, this.low, this.points) : key = UniqueKey();
+  _Row(this.label, this.low, this.points, [this.colour]) : key = UniqueKey();
   final Key key;
   String label;
   int? low;
   int? points;
+
+  /// The swatch chosen for the grade; null: it takes the colour of its place in the scale.
+  int? colour;
 }
 
 class ScalePage extends StatefulWidget {
@@ -179,8 +183,12 @@ class _ScalePageState extends State<ScalePage> {
   late List<(String, int)> _labels;
   bool _ready = false;
 
-  List<_Row> _from(List<ScaleBand> scale) => [for (final b in scale) _Row(b.label, b.min, b.points)];
-  String _sig(List<_Row> r) => [for (final x in r) '${x.label}|${x.low}|${x.points}'].join(';');
+  /// A scale to work on: its grades with the colours they have (the curriculum's colours come along when the school starts from its scale).
+  List<_Row> _from(List<ScaleBand> scale) => [for (final b in scale) _Row(b.label, b.min, b.points, b.colour)];
+  String _sig(List<_Row> r) => [for (final x in r) '${x.label}|${x.low}|${x.points}|${x.colour ?? ''}'].join(';');
+
+  /// The swatch each row is shown in: the one chosen, or the one its place in the scale gives.
+  List<int> get _shown => gradeSwatches([for (final r in _rows) r.label], [for (final r in _rows) r.colour]);
 
   @override
   void didChangeDependencies() {
@@ -215,6 +223,14 @@ class _ScalePageState extends State<ScalePage> {
 
   bool get _changed => _sig(_rows) != _start;
 
+  /// Every grade gets the colour its place in the scale suggests, and keeps it when the scale changes later.
+  void _suggestColours() => setState(() {
+    final g = suggestedGradeColours([for (final r in _rows) r.label]);
+    for (var i = 0; i < _rows.length; i++) {
+      _rows[i].colour = g[i];
+    }
+  });
+
   void _useSet(ReadySet set) => setState(() => _rows = [for (final r in set.rows) _Row(r.$1, r.$2, r.$3)]);
 
   void _add() => setState(() {
@@ -233,7 +249,7 @@ class _ScalePageState extends State<ScalePage> {
     final rows = [for (final r in _rows) (label: r.label.trim(), low: r.low!, points: r.points!)];
     final items = <SettingsGrading_RowsItem>[];
     for (var i = 0; i < rows.length; i++) {
-      items.add(SettingsGrading_RowsItem(label: rows[i].label, min: Int64(rows[i].low), max: Int64(i == 0 ? 10000 : rows[i - 1].low - 1), points: Int64(rows[i].points)));
+      items.add(SettingsGrading_RowsItem(label: rows[i].label, min: Int64(rows[i].low), max: Int64(i == 0 ? 10000 : rows[i - 1].low - 1), points: Int64(rows[i].points), colour: _rows[i].colour == null ? null : Int64(_rows[i].colour!)));
     }
     s.sync.act(
       'settings',
@@ -255,6 +271,7 @@ class _ScalePageState extends State<ScalePage> {
             'position': i,
             'created': now,
             'retired': null,
+            'colour': _rows[i].colour,
           });
         }
       },
@@ -322,7 +339,7 @@ class _ScalePageState extends State<ScalePage> {
             for (final t in targets) {
               _retire(s.db, l, widget.grade, t);
               for (var i = 0; i < mine.length; i++) {
-                l.put('school_bands', {'id': newId(), 'grade': bytesOf(widget.grade), 'subject': bytesOf(t), 'label': mine[i].label, 'min': mine[i].min, 'max': mine[i].max, 'points': mine[i].points, 'position': i, 'created': now, 'retired': null});
+                l.put('school_bands', {'id': newId(), 'grade': bytesOf(widget.grade), 'subject': bytesOf(t), 'label': mine[i].label, 'min': mine[i].min, 'max': mine[i].max, 'points': mine[i].points, 'position': i, 'created': now, 'retired': null, 'colour': mine[i].colour});
               }
             }
           },
@@ -356,7 +373,8 @@ class _ScalePageState extends State<ScalePage> {
     // the lowest grade always starts at 0
     if (_rows.isNotEmpty) _rows.last.low = 0;
     final problem = _problem;
-    final bandsBar = problem == null ? [for (var i = 0; i < _rows.length; i++) (_rows[i].label, (i == 0 ? 10000 : _rows[i - 1].low! - 1) - _rows[i].low! + 1)] : const <(String, int)>[];
+    final shown = _shown;
+    final bandsBar = problem == null ? [for (var i = 0; i < _rows.length; i++) (_rows[i].label, (i == 0 ? 10000 : _rows[i - 1].low! - 1) - _rows[i].low! + 1, shown[i])] : const <(String, int, int)>[];
     final saved = _own && !_changed;
     return DrillPage(
       title: _title,
@@ -389,6 +407,7 @@ class _ScalePageState extends State<ScalePage> {
                   _RowCard(
                     key: _rows[i].key,
                     row: _rows[i],
+                    shown: shown[i],
                     above: i == 0 ? null : _rows[i - 1].low,
                     locked: i == _rows.length - 1,
                     labels: _labels,
@@ -408,6 +427,7 @@ class _ScalePageState extends State<ScalePage> {
                   runSpacing: 2,
                   children: [
                     if (_rows.isNotEmpty) TextButton.icon(onPressed: _pickSet, icon: const Icon(LucideIcons.listOrdered, size: 16), label: const Text('Start from a ready set')),
+                    if (_rows.isNotEmpty) TextButton.icon(onPressed: _suggestColours, icon: const Icon(LucideIcons.palette, size: 16), label: const Text('Suggested colours')),
                     if (saved) TextButton.icon(onPressed: _copy, icon: const Icon(LucideIcons.copy, size: 16), label: const Text('Copy to other subjects')),
                     if (_own) TextButton.icon(style: TextButton.styleFrom(foregroundColor: Ex.redInk), onPressed: _reset, icon: const Icon(LucideIcons.rotateCcw, size: 16), label: const Text('Use the curriculum\'s grading')),
                   ],
@@ -425,11 +445,13 @@ class _ScalePageState extends State<ScalePage> {
 
 class _ScaleBar extends StatelessWidget {
   const _ScaleBar(this.parts);
-  final List<(String, int)> parts;
+
+  /// label, how many marks it covers, the swatch it is shown in
+  final List<(String, int, int)> parts;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'The scale: ${[for (final (l, _) in parts) l].join(', ')}',
+    label: 'The scale: ${[for (final (l, _, _) in parts) l].join(', ')}',
     excludeSemantics: true,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -437,16 +459,16 @@ class _ScaleBar extends StatelessWidget {
         height: 30,
         child: Row(
           children: [
-            for (final (i, (label, size)) in parts.indexed)
+            for (final (label, size, at) in parts)
               Expanded(
                 flex: size < 1 ? 1 : size,
                 child: Container(
                   margin: const EdgeInsets.only(right: 1.5),
                   alignment: Alignment.center,
-                  color: Color.lerp(const Color(0xFF3FB8A6), const Color(0xFFBFE6DF), parts.length < 2 ? 0 : i / (parts.length - 1)),
+                  color: swatch(at),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(label, style: Ex.text(size: 11.5, weight: FontWeight.w700, color: i < parts.length / 2 ? Ex.white : Ex.ink)),
+                    child: Text(label, style: Ex.text(size: 11.5, weight: FontWeight.w700, color: onSwatch(swatch(at)))),
                   ),
                 ),
               ),
@@ -458,8 +480,11 @@ class _ScaleBar extends StatelessWidget {
 }
 
 class _RowCard extends StatelessWidget {
-  const _RowCard({super.key, required this.row, required this.above, required this.locked, required this.labels, required this.more, required this.onChanged, required this.onRemove, required this.otherLabel});
+  const _RowCard({super.key, required this.row, required this.shown, required this.above, required this.locked, required this.labels, required this.more, required this.onChanged, required this.onRemove, required this.otherLabel});
   final _Row row;
+
+  /// The swatch the grade is shown in, chosen or worked out from its place.
+  final int shown;
 
   /// Where the row above starts (this one ends just under it); null for the top row.
   final int? above;
@@ -516,6 +541,15 @@ class _RowCard extends StatelessWidget {
       },
     );
     final says = row.low == null && !locked ? '' : 'Marks $lowText to $to get ${row.label.isEmpty ? 'this grade' : row.label}.';
+    final colour = GradeColourButton(
+      label: row.label,
+      shown: shown,
+      chosen: row.colour != null,
+      onPicked: (v) {
+        row.colour = v;
+        onChanged();
+      },
+    );
     final remove = more
         ? IconButton(
             tooltip: 'Remove ${row.label.isEmpty ? 'this grade' : row.label}',
@@ -545,11 +579,12 @@ class _RowCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     SizedBox(width: 110, child: points()),
                     const Spacer(),
+                    colour,
                     remove,
                   ],
                 )
               else ...[
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: grade()), const SizedBox(width: 6), remove]),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: grade()), const SizedBox(width: 2), colour, remove]),
                 const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),

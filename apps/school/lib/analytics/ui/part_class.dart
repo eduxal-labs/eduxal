@@ -116,8 +116,8 @@ class ClassPart extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                StackRow(label: cls.name, sub: students(cr.stat.n), parts: bandParts(v, g.scale, cr.bands)),
-                if (prevClass != null) StackRow(label: c.ds.examTitle(beforeExam!), sub: students(prevClass.stat.n), parts: bandParts(v, g.scale, prevClass.bands)),
+                StackRow(label: cls.name, sub: students(cr.stat.n), parts: bandParts(g.scale, cr.bands)),
+                if (prevClass != null) StackRow(label: c.ds.examTitle(beforeExam!), sub: students(prevClass.stat.n), parts: bandParts(g.scale, prevClass.bands)),
                 const SizedBox(height: 6),
                 BandKey(g.scale),
               ],

@@ -132,8 +132,8 @@ class SubjectPart extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final k in (cls == null ? visible : [for (final k in visible) if (k.cls.id == cls) k]))
-                if (sr.byClass[k.cls.id] case final st?) StackRow(label: k.cls.name, sub: students(st.stat.n), parts: bandParts(v, g.scale, st.bands)),
-              if (cls == null && gradeSeen) StackRow(label: g.grade.name, sub: students(sr.grade.stat.n), parts: bandParts(v, g.scale, sr.grade.bands)),
+                if (sr.byClass[k.cls.id] case final st?) StackRow(label: k.cls.name, sub: students(st.stat.n), parts: bandParts(g.scale, st.bands)),
+              if (cls == null && gradeSeen) StackRow(label: g.grade.name, sub: students(sr.grade.stat.n), parts: bandParts(g.scale, sr.grade.bands)),
               const SizedBox(height: 6),
               BandKey(g.scale, subject: sid),
             ],

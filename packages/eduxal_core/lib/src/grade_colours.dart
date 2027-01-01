@@ -14,7 +14,7 @@ const _families = [4, 5, 7, 2, 1, 0];
 const _tones = [
   [1],
   [1, 2],
-  [0, 1, 2],
+  [1, 2, 3],
   [0, 1, 2, 3],
 ];
 // when there are many grades of many letters (or numbers), one line through the grid, best to worst
@@ -109,10 +109,13 @@ class GradeColours {
 
 /// The small chip that shows a grade: its label on its colour. [swatchNumber] null gives the neutral chip.
 class GradeChip extends StatelessWidget {
-  const GradeChip(this.label, {super.key, this.swatchNumber, this.small = false, this.print = false});
+  const GradeChip(this.label, {super.key, this.swatchNumber, this.small = false, this.print = false, this.fontSize});
   final String label;
   final int? swatchNumber;
   final bool small;
+
+  /// A larger (or smaller) size of letters than the usual two.
+  final double? fontSize;
 
   /// Paper colours (tint, line, dark ink) instead of the screen's solid ones.
   final bool print;
@@ -132,16 +135,15 @@ class GradeChip extends StatelessWidget {
       final p = gradeScreenColours(i);
       (fill, ink) = (p.fill, p.ink);
     }
-    final size = small ? 12.0 : 13.5;
+    final size = fontSize ?? (small ? 12.0 : 13.5);
     return Semantics(
       label: 'Grade $label',
       excludeSemantics: true,
       child: Container(
-        constraints: BoxConstraints(minWidth: small ? 26 : 34),
-        padding: EdgeInsets.symmetric(horizontal: small ? 6 : 9, vertical: small ? 2 : 3),
-        alignment: Alignment.center,
+        constraints: BoxConstraints(minWidth: size * (small ? 2.2 : 2.5)),
+        padding: EdgeInsets.symmetric(horizontal: size * 0.6, vertical: size * 0.2),
         decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(8), border: edge == null ? null : Border.all(color: edge, width: 1.2)),
-        child: Text(label, maxLines: 1, softWrap: false, style: Ex.text(size: size, weight: FontWeight.w700, color: ink)),
+        child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, maxLines: 1, softWrap: false, style: Ex.text(size: size, weight: FontWeight.w700, color: ink))),
       ),
     );
   }

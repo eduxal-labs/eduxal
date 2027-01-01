@@ -237,7 +237,7 @@ class ReportPage extends StatelessWidget {
         ],
         facts: [
           KeyFact('Mean', r.meanText, tone: Tone.ok),
-          KeyFact('Grade', r.band.isEmpty ? '—' : r.band),
+          KeyFact('Grade', r.band.isEmpty ? '—' : r.band, gradeSwatch: r.band.isEmpty ? null : r.bandSwatch),
           KeyFact(ranked ? 'Position in ${k.cls}' : 'Position', ranked ? '${r.rank} of ${r.cohort ?? '—'}' : 'Not ranked'),
           KeyFact('Attendance', '${att.pct}%', tone: att.absent == 0 ? Tone.ok : null),
         ],
@@ -251,6 +251,8 @@ class ReportPage extends StatelessWidget {
               rows: [
                 for (final l in lines) [l.subject, pct(l.score), l.band, l.comment],
               ],
+              gradeCol: 2,
+              swatches: [for (final l in lines) l.swatch],
               empty: 'The subject lines are not out yet.',
             ),
           ),
