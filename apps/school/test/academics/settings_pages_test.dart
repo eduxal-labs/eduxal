@@ -41,7 +41,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Term III'), findsNothing);
       expect(find.text('Term II'), findsWidgets);
-      await t.tap(find.text('Other'));
+      await t.tap(find.text('Another number'));
       await t.pumpAndSettle();
       await t.tap(find.bySemanticsLabel('5 terms'));
       await t.pumpAndSettle();

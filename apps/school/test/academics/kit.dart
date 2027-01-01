@@ -2,7 +2,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:eduxal_core/eduxal_core.dart' show toastHost;
 import 'package:eduxal_school/data/db.dart';
+import 'package:eduxal_school/ui/kit.dart' show schoolTheme;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -68,4 +73,28 @@ void gradesSchool(SchoolCtx s, {bool bands = true}) {
   }
   db.touch({'curriculums', 'grades', 'subjects', 'bands'});
   now;
+}
+
+/// A page inside the school with the app's own theme (so that sizes of buttons are the real ones), at a size and text scale.
+Future<void> pumpThemed(WidgetTester t, SchoolCtx s, Widget page, {Size size = const Size(390, 844), double text = 1, bool settle = false}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    School(
+      ctx: s,
+      child: MaterialApp(
+        theme: schoolTheme(),
+        debugShowCheckedModeBanner: false,
+        builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(text)), child: toastHost(c, w)),
+        home: Scaffold(body: page),
+      ),
+    ),
+  );
+  if (settle) {
+    await t.pumpAndSettle();
+  } else {
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+  }
 }

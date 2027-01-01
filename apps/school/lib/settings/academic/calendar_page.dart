@@ -47,6 +47,11 @@ class _CalendarPageState extends State<CalendarPage> {
 
   void _set(Calendar c) => setState(() => _c = c);
 
+  void _system(int terms) {
+    setState(() => _other = false);
+    _set(withTerms(_c, terms));
+  }
+
   void _plan(int number, TermPlan Function(TermPlan) f) => _set(Calendar(_c.terms, _c.month, _c.day, [for (final p in _c.plan) p.number == number ? f(p) : p]));
 
   Future<void> _save() async {
@@ -105,15 +110,14 @@ class _CalendarPageState extends State<CalendarPage> {
               children: [
                 const GroupTitle('Terms in a year'),
                 const SizedBox(height: 10),
-                Segments<int>(
-                  items: const [(3, 'Trimester'), (2, 'Semester'), (0, 'Other')],
-                  value: _other ? 0 : group,
-                  height: 44,
-                  onChanged: (v) {
-                    if (v == 0) return setState(() => _other = true);
-                    setState(() => _other = false);
-                    _set(withTerms(_c, v));
-                  },
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ExChip(label: 'Trimester', selected: !_other && group == 3, onTap: () => _system(3)),
+                    ExChip(label: 'Semester', selected: !_other && group == 2, onTap: () => _system(2)),
+                    ExChip(label: 'Another number', selected: _other, onTap: () => setState(() => _other = true)),
+                  ],
                 ),
                 Hint(_other ? 'Choose how many terms the year has.' : (_c.terms == 3 ? 'A trimester: the year has three terms.' : 'A semester: the year has two terms.')),
                 if (_other) ...[

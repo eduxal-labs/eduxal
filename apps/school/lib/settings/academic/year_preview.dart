@@ -89,10 +89,11 @@ class TermLines extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(termWord(terms[i].number), style: Ex.text(size: 14.5, weight: FontWeight.w600)),
-                  const SizedBox(width: 8),
                   Text(daysWords(termDays(terms[i].starts, terms[i].ends)), style: Ex.text(size: 13, color: kMuted)),
                 ],
               ),

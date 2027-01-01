@@ -208,10 +208,11 @@ class _TermCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(termWord(t.number), style: Ex.text(size: 15, weight: FontWeight.w600)),
-              const SizedBox(width: 8),
               Text(daysWords(termDays(t.starts, t.ends)), style: Ex.text(size: 13, color: kMuted)),
             ],
           ),
