@@ -16,6 +16,26 @@ Future<void> _settle(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('no row of the menu opens a page that is not its own, for everyone', (t) async {
+    await startShellTests(t);
+    for (final w in whos) {
+      final a = Access0.of(schoolOf(w, full: true).db, w);
+      final dests = {'today', 'more', for (final d in destsFor(a)) d.key};
+      for (final n in navOf(a, hasCurrentTerm: true)) {
+        for (final c in n.children) {
+          final link = resolveKey(c.key, a, dests);
+          if (const {'teaching', 'facilities', 'stock'}.contains(n.key)) continue; // their rows are destinations of their own
+          final parts = c.key.split('.');
+          expect(link, isNotNull, reason: '${w.name}: ${c.key}');
+          expect(link!.dest, n.dest, reason: '${w.name}: ${c.key} stays in its own menu');
+          final want = parts.last;
+          final got = parts.length == 3 ? link.sub : (link.section ?? link.tab);
+          expect(got, want, reason: '${w.name}: the row ${c.key} opens $want, not $got');
+        }
+      }
+    }
+  });
+
   testWidgets('Academics has no Terms child; its places are the sections of the term, and the page is its own', (t) async {
     await startShellTests(t);
     final owner = whos.first;

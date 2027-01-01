@@ -67,7 +67,8 @@ void main() {
     addTearDown(f.deleteSync);
     final text = Process.runSync('pdftotext', ['-layout', f.path, '-']).stdout as String;
     expect(text, contains('4 Blue'));
-    expect(text, contains('Mon 1 Feb'));
+    // the exam starts on 1 February of next year (a Monday in some years, a Sunday in others): the first day it sits is printed
+    expect(text, contains(RegExp(r'(Mon|Tue|Wed|Thu|Fri) \d+ Feb')));
     expect(text, contains('08:00-10:00'));
     expect(text, contains('Invigilators'));
     expect(text, contains('Mathematics'));

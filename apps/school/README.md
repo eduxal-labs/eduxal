@@ -23,6 +23,9 @@ Windows, macOS and Linux. Spec: project files `app-design/requirements.md`; mock
   (desktop right rail), `DrillPage` (phone: full screen + bottom primary button; desktop: back link,
   action top right, real tables), `openSheet` (bottom sheet / side panel), `confirm` (centred,
   red when destructive), `Note`, `Pill`, `done` (toast after every action).
+- **No page has a title.** The open tab or the menu entry names the page, so `Heading`, `DrillPage`, `DetailPage`, `AreaPage` and the phone app bars draw none (the room goes to content, tools and tabs; the back button stays).
+  Their `title` is only the page's name for screen readers (`Semantics`, `pageName(...)`; tests ask `pageNamed(...)` in `test/support/page_name.dart`). What is drawn: the name of the ONE thing that is open (a student,
+  a class, an exam: `DrillPage(named: true)`, `Heading(named: true)`), once; headings of dialogs and sheets; headings on paper. `test/no_titles_test.dart` goes through every entry of the menu at 390 and 1280 and finds none.
 - Open drill-downs with `go(context, page)`; read data with `SchoolWatch(tables: {...}, query: ..., builder: ...)`
   so screens refresh when those tables change.
 - Plain words, no role names or permission tables. Every action has an icon (`actionIcon`).
@@ -52,7 +55,9 @@ when a school is left or reset, and when the person may no longer see the work o
   (the rules, accounts, limits, numbers and payments that Finance held), Online, ID cards, Records (boarding, library limits) and, for the owner of a Test school, what Generate made. `settings_parts.dart` says who sees which part
   (nobody sees a part, or a button, they may not use); on a phone the parts are tabs on top, on a wide screen rows under Settings in the sidebar. Old keys (`admin.settings`, `finance.settings`, `academics.subjects`) lead here (`places.dart`
   `resolveKey`); search finds the parts (`settingsPages`). A person's own settings (account, app lock, language, notifications) stay in the account page.
-- **Subjects** (Settings > Academics): the grades (`subjects_grades.dart`), then a grade's subjects (`screens/subjects.dart`) from the curriculum, the school's own and joint ones, each marked; a subject of the school can be added to several grades at once.
+- **Subjects** (Settings > Academics, `subjects_grades.dart`): the grades of the school listed and closed, each saying in a line what it has; a tap opens one and closes the one that was open (no tabs of grades). An open grade (`GradeSubjects` in
+  `screens/subjects.dart`) shows its subjects from the curriculum, the school's own and the joint ones, each marked and changed right there (a tap; the small menu copies or removes one of the school's own), with a + that adds to that grade (to several at once if ticked).
+  **Academics** in the sidebar is a page of its own (the academic years) and a group (the timetable, exams and grades of the current term): a click on it opens the page and the group (`NavNode.page`); there is no Terms child.
 - **Sidebar**: folds to icons (button in the top bar, Ctrl+B); names are tooltips, a group opens a small menu beside its icon, the numbers waiting stay on the icons (`ui/nav_rail.dart`), remembered per person on the device.
 - **Invites** are the third tab of People > Staff (`screens/staff_invites.dart`). The Home item about them opens that tab. **Snooze** (`data/snooze.dart`, `ui/snooze_button.dart`): reminders that only remind (invites not accepted, a
   timetable draft, a term to make, fee structures to publish) can sleep for 24 hours for this person on this device; they wake by themselves and come back only if there is still something to say, and a newer invite does not wake them early.
