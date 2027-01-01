@@ -342,6 +342,7 @@ class _SchoolShellState extends State<SchoolShell> {
     _childKey = null;
     if (key == _section) {
       _content.currentState?.popUntil((r) => r.isFirst);
+      setState(() {}); // the place marked in the sidebar follows
       return;
     }
     _go(key);
@@ -806,6 +807,7 @@ class _SideNavState extends State<SideNav> {
   bool _selectedChild(NavNode group, NavNode c) {
     final k = widget.childKey;
     if (k != null && group.children.any((x) => x.key == k)) return c.key == k;
+    if (group.page != null && widget.section == group.key) return false; // the page of the menu itself is open
     if (widget.section == c.key) return true;
     return group.children.every((x) => x.key != widget.section) && identical(group.children.first, c) && _holding == group.key;
   }
@@ -828,12 +830,18 @@ class _SideNavState extends State<SideNav> {
             key: ValueKey('nav-${n.key == 'teaching' || n.key == 'facilities' || n.key == 'stock' ? n.label : n.key}'),
             icon: n.icon,
             label: n.label,
-            selected: false,
+            selected: n.page != null && widget.section == n.key && widget.childKey == null,
             badge: _open == n.key ? 0 : (widget.badges[n.key] ?? 0),
             open: _open == n.key,
             // the section of the open page stays marked when it is closed
             strong: _holding == n.key,
             onTap: () {
+              // a menu with a page of its own (Academics) opens that page whenever it is not the one shown, and opens the menu
+              if (n.page != null && (widget.section != n.key || widget.childKey != null)) {
+                setState(() => _open = n.key);
+                widget.onOpen(n.key);
+                return;
+              }
               final opening = _open != n.key;
               setState(() => _open = opening ? n.key : null);
               // a menu of places opens on its first place at once (unless it holds the open page); Teaching, Facilities and Stock only open and close

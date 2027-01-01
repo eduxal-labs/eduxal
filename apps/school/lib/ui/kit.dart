@@ -484,20 +484,22 @@ class Tiles extends StatelessWidget {
 Widget pageName(String label) => Semantics(header: true, label: label, child: const SizedBox.shrink());
 
 /// The top line of a page: a short fact (a date, a class) and the page's tools. It never draws a title: the open tab or the menu
-/// entry already names the page (Geek, Jan 1). [title] is the page's name for screen readers only.
+/// entry already names the page (Geek, Jan 1). [title] is the page's name for screen readers only, and is drawn only when it is [named]:
+/// the name of the one thing that is open (a child whose timetable it is).
 class Heading extends StatelessWidget {
-  const Heading(this.title, {super.key, this.subtitle, this.trailing});
+  const Heading(this.title, {super.key, this.named = false, this.subtitle, this.trailing});
   final String title;
+  final bool named;
   final String? subtitle;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
     final sub = subtitle ?? '';
-    final named = Semantics(header: true, label: title, child: const SizedBox.shrink());
-    if (sub.isEmpty && trailing == null) return named;
+    final silent = Semantics(header: true, label: title, child: const SizedBox.shrink());
+    if (!named && sub.isEmpty && trailing == null) return silent;
     // on phones, only icon buttons and no words go up into the app bar, never a line of their own
     final bar = isWide(context) ? null : BarTools.maybeOf(context);
-    if (sub.isEmpty && bar != null) return _ToBar(bar: bar, child: trailing!);
+    if (!named && sub.isEmpty && bar != null) return _ToBar(bar: bar, child: trailing!);
     return Semantics(
       header: true,
       label: title,
@@ -507,7 +509,15 @@ class Heading extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted)),
+              child: named
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.heading(size: isWide(context) ? 24 : 22, weight: FontWeight.w700)),
+                        if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted)),
+                      ],
+                    )
+                  : Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 14.5, color: kMuted)),
             ),
             ?trailing,
           ],

@@ -184,6 +184,8 @@ class _TimetablePageState extends State<TimetablePage> {
           TtViewKind.subject => sub == null ? null : subjectLayout(book, sub),
         };
         final title = whole ? book.name : (kid == null || kid.id == s.access.self ? 'My lessons' : kid.name);
+        // only a child's name is the name of what is open; a whole timetable or "my lessons" is named by the menu entry it was opened from
+        final named = !whole && kid != null && kid.id != s.access.self;
         final canEdit = wide && layout != null && layout.rows.isNotEmpty;
         final arr = _arrangement(s, shownKind);
         final move = canEdit && editing && whole && full.status == 0 && mayMoveLessons(s) && (shownKind == TtViewKind.full || shownKind == TtViewKind.grades || shownKind == TtViewKind.classes);
@@ -263,8 +265,8 @@ class _TimetablePageState extends State<TimetablePage> {
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Ex.heading(size: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(subtitle, style: Ex.text(size: 12.5, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (named) Text(title, style: Ex.heading(size: 17), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(subtitle, style: Ex.text(size: named ? 12.5 : 14, color: kMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
               actions: [
@@ -289,7 +291,7 @@ class _TimetablePageState extends State<TimetablePage> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Expanded(child: Heading(title, subtitle: subtitle)),
+                    Expanded(child: Heading(title, named: named, subtitle: subtitle)),
                     for (final t in tools) ...[const SizedBox(width: 8), t],
                   ],
                 ),
