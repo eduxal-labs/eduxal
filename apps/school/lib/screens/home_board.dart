@@ -15,6 +15,7 @@ import '../data/people.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import '../ui/snooze_button.dart';
 import '../ui/today_items.dart';
 import 'children_data.dart' show todayUtc;
 import 'glance.dart' show Glance, Stat;
@@ -1038,8 +1039,9 @@ class _NeedCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (it.snooze != null) SnoozeButton(item: it),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: EdgeInsets.only(left: it.snooze != null ? 0 : 14, right: 14),
                 child: Center(
                   child: Container(
                     width: 32,

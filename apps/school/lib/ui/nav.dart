@@ -11,7 +11,7 @@ import '../data/access.dart';
 import '../screens/academics.dart' show hasAcademics, onlyPublishedTimetables, termSectionsFor;
 import '../screens/finance.dart' show financeTabsOf, hasFinanceMenu;
 import '../screens/places.dart' show adminTabsFor, peopleTabsFor;
-import '../screens/subjects.dart' show mayManageSubjects;
+import '../settings/settings_parts.dart' show SettingsPart, settingsPartsFor;
 
 class NavNode {
   const NavNode(this.key, this.label, this.icon, [this.children = const []]);
@@ -47,25 +47,26 @@ List<NavNode> navFor(
   } else if (teaching.length > 1) {
     out.add(NavNode('teaching', 'Teaching', Icons.menu_book_outlined, [for (final t in teaching) leaf(t)]));
   }
-  // People: Students, Teachers, Subordinate staff, Guardians, Departments, Roles
+  // People: Students, Teachers, Subordinate staff, Invites, Guardians, Departments, Roles
   final people = <NavNode>[
     for (final t in peopleTabsFor(a))
       if (t.key == 'staff') ...[
         NavNode('people.staff.teachers', 'Teachers', LucideIcons.graduationCap),
         NavNode('people.staff.subordinate', 'Subordinate staff', t.icon),
+        // the invites that were not accepted: a third tab of Staff for those who keep the staff
+        if (a.officeAreas.any((x) => x.key == 'people')) NavNode('people.staff.invites', 'Invites', Icons.person_add_alt),
       ] else
         NavNode('people.${t.key}', t.label, t.icon),
   ];
   if (people.isNotEmpty) {
     out.add(people.length == 1 ? NavNode('people', 'People', Icons.groups_outlined) : NavNode('people', 'People', Icons.groups_outlined, people));
   }
-  // Academics: Terms, and the timetable, exams and grades of the current term, and the subjects
+  // Academics: Terms, and the timetable, exams and grades of the current term (the subjects are under Settings)
   if (hasAcademics(a)) {
     final sections = onlyPublishedTimetables(a) || !hasCurrentTerm ? const [] : termSectionsFor(a);
     final kids = <NavNode>[
-      if (sections.isNotEmpty || mayManageSubjects(a)) const NavNode('academics', 'Terms', Icons.event_outlined),
+      if (sections.isNotEmpty) const NavNode('academics', 'Terms', Icons.event_outlined),
       for (final t in sections.reversed) NavNode('academics.${t.key}', t.label, t.icon),
-      if (mayManageSubjects(a)) const NavNode('academics.subjects', 'Subjects', Icons.book_outlined),
     ];
     out.add(kids.length < 2 ? const NavNode('academics', 'Academics', Icons.school_outlined) : NavNode('academics', 'Academics', Icons.school_outlined, kids));
   }
@@ -78,7 +79,7 @@ List<NavNode> navFor(
           : NavNode('finance', 'Finance', Icons.account_balance_wallet_outlined, [for (final t in tabs) NavNode('finance.${t.$1}', t.$2, _financeIcon(t.$1))]),
     );
   }
-  // Administration: Settings, Health, Discipline, History
+  // Administration: Health, Discipline, History
   final admin = adminTabsFor(a);
   if (admin.isNotEmpty) {
     out.add(
@@ -86,6 +87,12 @@ List<NavNode> navFor(
           ? const NavNode('admin', 'Administration', Icons.account_balance_outlined)
           : NavNode('admin', 'Administration', Icons.account_balance_outlined, [for (final t in admin) NavNode('admin.${t.key}', t.label, t.icon)]),
     );
+  }
+  // Settings: the school's own settings, in parts (on a phone the parts are tabs on top of the page)
+  final parts = settingsPartsFor(a);
+  if (parts.isNotEmpty) {
+    NavNode part(SettingsPart p) => NavNode(p.link, p.label, p.icon);
+    out.add(parts.length == 1 ? const NavNode('settings', 'Settings', LucideIcons.settings) : NavNode('settings', 'Settings', LucideIcons.settings, [for (final p in parts) part(p)]));
   }
   if (facilities.length == 1) {
     out.add(leaf(facilities.first));

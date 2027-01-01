@@ -16,6 +16,7 @@ import '../online/online_data.dart' show Lesson, lessonsOf, offersFor, studentLe
 import 'kit.dart';
 import '../screens/classes_data.dart' show reportSet, isClassTeacher;
 import '../screens/salary_data.dart' show plainCash;
+import '../data/snooze.dart';
 import '../session.dart';
 
 enum Go {
@@ -62,6 +63,7 @@ class TodayItem {
     this.target,
     this.when = 0,
     this.waiting = false,
+    this.snooze,
   });
   final IconData icon;
   final Tint tint;
@@ -78,6 +80,9 @@ class TodayItem {
   /// Deadline (Needs you) or event time (Updates), ms.
   final int when;
   final bool waiting;
+
+  /// Set on a reminder that needs no decision: it may sleep for a day (data/snooze.dart, `snoozeKinds`).
+  final String? snooze;
 }
 
 class TodayData {
@@ -128,8 +133,8 @@ String firstName(String? n) => (n ?? '').split(' ').first;
 
 /// What the red number on a school and the pill on Today show: the changes the school refused plus everything under
 /// Needs you, so it is the number of things Today lists to deal with.
-int needsCount(Db db, Access a) {
-  final d = computeToday(db, a, invites: pendingInvites());
+int needsCount(Db db, Access a, {String? school}) {
+  final d = computeToday(db, a, invites: pendingInvites(), school: school);
   return d.rejected.length + d.needs.length;
 }
 
@@ -143,7 +148,7 @@ List<Map<String, Object?>> pendingInvites() {
 
 /// [cash] formats cents in the school's currency (SchoolCtx.cash); without it, plain numbers.
 /// [invites]: the user's invitations to other schools (from the user file), shown as Needs you.
-TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List<Map<String, Object?>> invites = const []}) {
+TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List<Map<String, Object?>> invites = const [], String? school}) {
   String money(int cents) => cash?.call(cents) ?? n(cents / 100);
   final now = DateTime.now().millisecondsSinceEpoch;
   final week = now - 7 * 86400000;
@@ -609,6 +614,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
           go: Go.payments,
           target: 'structures',
           when: now + 86400000,
+          snooze: 'fees',
         ),
       );
     final waivers = db.count('SELECT count(*) FROM waivers WHERE staff IS NULL AND ended IS NULL');
@@ -663,6 +669,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
           action: 'Resend',
           go: Go.invites,
           when: now,
+          snooze: 'invites',
         ),
       );
   }
@@ -713,6 +720,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
           action: 'Create',
           go: Go.term,
           when: now + 7 * 86400000,
+          snooze: 'term',
         ),
       );
     final drafts = db.count('SELECT count(*) FROM timetables WHERE status = 0');
@@ -727,6 +735,7 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
           action: 'Open',
           go: Go.timetable,
           when: now + 86400000,
+          snooze: 'timetable',
         ),
       );
   }
@@ -847,6 +856,8 @@ TodayData computeToday(Db db, Access a, {String Function(int? cents)? cash, List
     }
   }
   updates.sort((x, y) => y.when.compareTo(x.when));
+  // a reminder put to sleep on this device stays away until it wakes (it comes back only if there is still something to say)
+  if (school != null) needs.removeWhere((x) => x.snooze != null && isSnoozed(school, x.snooze!, now: now));
   return TodayData(rejected, needs, updates);
 }
 

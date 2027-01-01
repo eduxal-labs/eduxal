@@ -6,6 +6,7 @@ import 'package:eduxal_school/screens/finance_data.dart';
 import 'package:eduxal_school/screens/places.dart';
 import 'package:eduxal_school/screens/requests.dart';
 import 'package:eduxal_school/screens/staff_pay.dart';
+import 'package:eduxal_school/settings/settings_parts.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,7 @@ void main() {
         expect([for (final d in destsFor(a)) d.key], w.dests, reason: 'destinations');
         expect(peopleTabKeys(a), w.people, reason: 'People');
         expect(adminTabKeys(a), w.admin, reason: 'Administration');
+        expect([for (final p in settingsPartsFor(a)) p.key], w.settings, reason: 'Settings');
         expect(financeTabs(a), w.finance, reason: 'Finance');
         expect([for (final x in termSectionsFor(a)) x.key], w.academics, reason: 'sections of a term');
         // no destination of its own for what moved into a menu, and no more than five tabs in a menu with a bar
@@ -32,6 +34,7 @@ void main() {
         expect(adminTabKeys(a).length, lessThanOrEqualTo(5));
         // Administration only when it has a tab; People likewise
         expect(destsFor(a).any((d) => d.key == 'admin'), w.admin.isNotEmpty);
+        expect(destsFor(a).any((d) => d.key == 'settings'), w.settings.isNotEmpty);
         expect(destsFor(a).any((d) => d.key == 'people'), w.people.isNotEmpty);
         // the phone bar: Home, at most three, Academics when there is one, then More for the rest
         final bar = sectionsFor(a).map((x) => x.key).toList();
@@ -94,7 +97,7 @@ void main() {
         expect(hasFinance(s.access), isTrue);
         expect(hasPay(s.access), isTrue);
         await pumpPage(t, s, const FinanceScreen(), size: size);
-        for (final x in ['Dashboard', 'Fees', 'Expenditure', 'Payroll', 'Procurement', 'Settings', 'Pay']) {
+        for (final x in ['Dashboard', 'Fees', 'Expenditure', 'Payroll', 'Procurement', 'Pay']) {
           expect(find.text(x), findsWidgets, reason: x);
         }
         await pumpPage(t, s, const FinanceScreen(tab: 'pay'), size: size);

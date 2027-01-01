@@ -3,13 +3,14 @@
 import 'package:eduxal_school/screens/academics.dart';
 import 'package:eduxal_school/screens/audit_page.dart';
 import 'package:eduxal_school/screens/finance.dart';
+import 'package:eduxal_school/settings/settings_parts.dart' show settingsPartsFor;
+import 'package:eduxal_school/settings/settings_place.dart' show SettingsPlace;
 import 'package:eduxal_school/screens/grades.dart' show GradesArea;
 import 'package:eduxal_school/screens/admin_tab.dart';
 import 'package:eduxal_school/screens/notices_tab.dart';
 import 'package:eduxal_school/screens/office_exams.dart' show ExamsArea;
 import 'package:eduxal_school/screens/office_discipline.dart' show DisciplineArea;
 import 'package:eduxal_school/screens/office_health.dart' show HealthArea;
-import 'package:eduxal_school/screens/office_people.dart' show PeopleArea;
 import 'package:eduxal_school/screens/office_students.dart' show StudentsArea;
 import 'package:eduxal_school/screens/office_terms.dart' show TermsArea;
 import 'package:eduxal_school/screens/people_tabs.dart';
@@ -44,7 +45,7 @@ void main() {
     'people': (StaffPlace, 'Subordinate'),
     'staff': (StaffPlace, 'Subordinate'),
     'teachers': (StaffPlace, 'Teacher 1'),
-    'invites': (PeopleArea, 'Invited Person'),
+    'invites': (StaffPlace, 'Invited Person'),
     'departments': (DepartmentsPlace, 'Sciences'),
     'guardians': (GuardiansPlace, 'Guardian 1'),
     'roles': (RolesPlace, 'Class teacher'),
@@ -55,7 +56,12 @@ void main() {
     'discipline': (DisciplineArea, null),
     'history': (AuditPage, null),
     'school': (AdminPlace, null),
-    'settings': (SettingsTab, null),
+    'settings': (SettingsPlace, 'Teaching days'),
+    'admin.settings': (SettingsPlace, 'Teaching days'),
+    'finance.settings': (SettingsPlace, 'Rules'),
+    'academics.subjects': (SettingsPlace, 'Subjects of each grade'),
+    'settings.finance': (SettingsPlace, 'Rules'),
+    'people.staff.invites': (StaffPlace, 'Invited Person'),
     'admin.health': (HealthArea, null),
     // Notices
     'notices': (NoticesPlace, null),
@@ -115,7 +121,7 @@ void main() {
     final w = whos.firstWhere((x) => x.name == 'bursar');
     final s = schoolOf(w, full: true);
     await pumpShell(t, s.id);
-    // the first Ready came before the page; the school now sends a Ready with nothing for Finance and Administration
+    // the first Ready came before the page; the school now sends a Ready with nothing for Finance and Settings
     expect(find.text('Finance'), findsWidgets);
     s.store.putJson('ready:${s.id}', {
       'owner': false,
@@ -126,17 +132,17 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Your access to'), findsOneWidget);
     expect(find.textContaining('Finance'), findsWidgets);
-    expect(find.textContaining('Administration'), findsWidgets);
+    expect(find.textContaining('Settings'), findsWidgets);
     final a = School.of(t.element(find.byType(Scaffold).first)).access;
     expect([for (final d in destsFor(a)) d.key], isNot(contains('finance')));
-    expect([for (final d in destsFor(a)) d.key], isNot(contains('admin')));
+    expect([for (final d in destsFor(a)) d.key], isNot(contains('settings')));
     await t.pump(const Duration(seconds: 10));
   });
 
   shellTest('on a phone People and Administration have a bar of their own, the main bar is hidden, and Back goes home', (t) async {
     await pumpShell(t, schoolOf(owner, full: true).id);
     expect(find.text('Home'), findsOneWidget, reason: 'the main bar');
-    for (final (key, tabs) in [('people', ['Students', 'Staff', 'Guardians', 'Departments', 'Roles']), ('admin', ['Settings', 'Health', 'Discipline', 'History'])]) {
+    for (final (key, tabs) in [('people', ['Students', 'Staff', 'Guardians', 'Departments', 'Roles']), ('admin', ['Health', 'Discipline', 'History'])]) {
       await follow(t, key);
       for (final x in tabs) {
         expect(find.text(x), findsWidgets, reason: x);
@@ -162,8 +168,8 @@ void main() {
     await follow(t, 'teachers');
     expect(find.text('Subordinate'), findsNothing, reason: 'the sidebar shows the parts, the page leaves out its own row');
     // a click on a sidebar row opens it, whatever is open
-    for (final (row, page) in [('Administration', AdminPlace), ('Notices', NoticesPlace), ('Finance', FinanceScreen), ('Academics', AcademicsScreen), ('People', PeoplePlace)]) {
-      await t.tap(find.descendant(of: find.byKey(ValueKey('nav-${{'Administration': 'admin', 'Notices': 'notices', 'Finance': 'finance', 'Academics': 'academics', 'People': 'people'}[row]}')), matching: find.text(row)));
+    for (final (row, page) in [('Administration', AdminPlace), ('Notices', NoticesPlace), ('Finance', FinanceScreen), ('Academics', AcademicsScreen), ('People', PeoplePlace), ('Settings', SettingsPlace)]) {
+      await t.tap(find.descendant(of: find.byKey(ValueKey('nav-${{'Administration': 'admin', 'Notices': 'notices', 'Finance': 'finance', 'Academics': 'academics', 'People': 'people', 'Settings': 'settings'}[row]}')), matching: find.text(row)));
       for (var i = 0; i < 3; i++) {
         await t.pump(const Duration(milliseconds: 400));
       }
@@ -205,8 +211,6 @@ void main() {
         await follow(t, 'discipline');
         expect(find.byType(DisciplineArea), findsOneWidget);
         expect(find.byType(HealthArea), findsNothing);
-        await follow(t, 'settings');
-        expect(find.byType(SettingsTab), findsOneWidget);
         await follow(t, 'history');
         expect(find.byType(AuditPage), findsOneWidget);
         expect(find.byType(AdminPlace), findsOneWidget, reason: 'one Administration, not several');
@@ -259,6 +263,11 @@ void main() {
                 for (final tab in adminTabKeys(a)) {
                   await follow(t, 'admin.$tab');
                   expect(t.takeException(), isNull, reason: 'Administration $tab');
+                }
+              } else if (d.key == 'settings') {
+                for (final p in settingsPartsFor(a)) {
+                  await follow(t, 'settings.${p.key}');
+                  expect(t.takeException(), isNull, reason: 'Settings ${p.key}');
                 }
               } else if (d.key == 'finance') {
                 for (final tab in financeTabs(a)) {

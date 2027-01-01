@@ -35,9 +35,10 @@ void main() {
         // what the tree leaves out is what this person may not use: People, Administration, Finance and Academics show only with tabs
         expect(nodes.any((n) => n.dest == 'people'), destsFor(a).any((d) => d.key == 'people'));
         expect(nodes.any((n) => n.dest == 'admin'), destsFor(a).any((d) => d.key == 'admin'));
+        expect(nodes.any((n) => n.dest == 'settings'), destsFor(a).any((d) => d.key == 'settings'));
         // the sidebar shows the tabs of a group: the pages inside leave their own row out
         for (final k in navShown(nodes)) {
-          expect(const {'people', 'people.staff', 'academics', 'finance', 'admin'}, contains(k));
+          expect(const {'people', 'people.staff', 'academics', 'finance', 'admin', 'settings'}, contains(k));
         }
         // every old key keeps working: it lands on a place or on nothing, never on an error
         for (final k in ['students', 'staff', 'teachers', 'guardians', 'departments', 'roles', 'invites', 'health', 'discipline', 'history', 'settings', 'school', 'notices', 'pay', 'requests', 'fees', 'terms', 'timetable', 'grades', 'exams', 'people', 'admin', 'finance', 'academics']) {
@@ -48,18 +49,35 @@ void main() {
     }
   });
 
-  testWidgets('the subjects of the school are a row of Academics for those who manage them, and the new keys resolve', (t) async {
+  testWidgets('Settings is a group of its parts, Subjects is under its Academics, and the old keys lead there', (t) async {
     await startShellTests(t);
     final owner = whos.first;
     final a = Access0.of(schoolOf(owner).db, owner);
-    final academics = navOf(a, hasCurrentTerm: true).firstWhere((n) => n.key == 'academics');
-    expect([for (final c in academics.children) c.key], containsAll(['academics', 'academics.subjects']));
-    expect(resolveKey('academics.subjects', a, {'academics'})?.tab, 'subjects');
-    expect(resolveKey('people.staff.teachers', a, {'people'})?.sub, 'teachers');
+    final nodes = navOf(a, hasCurrentTerm: true);
+    final settings = nodes.firstWhere((n) => n.key == 'settings');
+    expect([for (final c in settings.children) c.key], ['settings.school', 'settings.academics', 'settings.finance', 'settings.idcards', 'settings.records']);
+    // Subjects left Academics, and the settings left Administration and Finance
+    expect([for (final c in nodes.firstWhere((n) => n.key == 'academics').children) c.key], isNot(contains('academics.subjects')));
+    expect([for (final c in nodes.firstWhere((n) => n.key == 'admin').children) c.key], isNot(contains('admin.settings')));
+    expect([for (final c in nodes.firstWhere((n) => n.key == 'finance').children) c.key], isNot(contains('finance.settings')));
+    final dests = {for (final d in destsFor(a)) d.key};
+    expect(resolveKey('academics.subjects', a, dests)?.tab, 'academics');
+    expect(resolveKey('academics.subjects', a, dests)?.sub, 'subjects');
+    expect(resolveKey('admin.settings', a, dests)?.dest, 'settings');
+    expect(resolveKey('settings', a, dests)?.dest, 'settings');
+    expect(resolveKey('finance.settings', a, dests)?.tab, 'finance');
+    expect(resolveKey('settings.finance.limits', a, dests)?.sub, 'limits');
+    expect(resolveKey('settings.online', a, dests), isNull, reason: 'Online is only for online schools');
+    expect(resolveKey('invites', a, dests)?.sub, 'invites');
+    expect(resolveKey('people.staff.invites', a, dests)?.sub, 'invites');
+    expect(resolveKey('people.staff.teachers', a, dests)?.sub, 'teachers');
     // a person who does not manage subjects has no such row, and the key leads nowhere
     final teacher = whos.firstWhere((x) => x.name == 'teacher');
     final b = Access0.of(schoolOf(teacher).db, teacher);
-    expect(navOf(b, hasCurrentTerm: true).expand((n) => n.children).any((c) => c.key == 'academics.subjects'), isFalse);
-    expect(resolveKey('academics.subjects', b, {'academics'}), isNull);
+    final bd = {for (final d in destsFor(b)) d.key};
+    expect(navOf(b, hasCurrentTerm: true).any((n) => n.dest == 'settings'), isFalse);
+    expect(resolveKey('academics.subjects', b, bd), isNull);
+    expect(resolveKey('settings', b, bd), isNull);
+    expect(resolveKey('settings.school', b, bd), isNull);
   });
 }

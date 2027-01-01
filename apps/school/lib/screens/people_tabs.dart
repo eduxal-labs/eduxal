@@ -29,6 +29,7 @@ import 'office_students.dart' show StudentsArea;
 import 'places.dart';
 import 'roles_tab.dart';
 import 'school_directory.dart';
+import 'staff_invites.dart';
 import 'specialties.dart';
 import 'records_kit.dart' show pickAction, pickFrom;
 import '../proto/actions.pb.dart';
@@ -78,8 +79,8 @@ class StudentsPlace extends StatelessWidget {
 /// The part of Staff last used (kept while the app is open).
 String _lastStaffSub = 'subordinate';
 
-/// Staff: two lists, Subordinate (staff who are not teachers) and Teachers. Those who keep the staff add, invite and open
-/// people; those who may only list them see the same two lists to read, with search.
+/// Staff: Subordinate (staff who are not teachers), Teachers, and for those who keep the staff Invites (staff_invites.dart). Those who keep
+/// the staff add, invite and open people; those who may only list them see the two lists to read, with search.
 class StaffPlace extends StatefulWidget {
   const StaffPlace({super.key, this.sub, this.arg});
   final String? sub;
@@ -89,12 +90,11 @@ class StaffPlace extends StatefulWidget {
 }
 
 class _StaffPlaceState extends State<StaffPlace> {
-  late String _sub = widget.sub == 'teachers' || widget.sub == 'subordinate' ? widget.sub! : _lastStaffSub;
+  late String _sub = const {'teachers', 'subordinate', 'invites'}.contains(widget.sub) ? widget.sub! : _lastStaffSub;
   String _q = '';
   int _shown = pageSize;
   StreamSubscription<Set<String>>? _sub0;
   Db? _db;
-  bool _opened = false;
 
   /// Invites made on this device are matched to the school's rows when they arrive.
   @override
@@ -108,13 +108,6 @@ class _StaffPlaceState extends State<StaffPlace> {
       if ((t.contains('users') || t.contains('memberships')) && mounted) reconcileInvites(School.of(context));
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => reconcileInvites(s));
-    // a link to the invites ('invites') opens their list once
-    if (widget.arg == 'invites' && !_opened) {
-      _opened = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && s.access.officeAreas.any((x) => x.key == 'people')) go(context, const PeopleArea(tab: 'invites', only: true));
-      });
-    }
   }
 
   @override
@@ -126,7 +119,7 @@ class _StaffPlaceState extends State<StaffPlace> {
   @override
   void didUpdateWidget(covariant StaffPlace old) {
     super.didUpdateWidget(old);
-    if (widget.sub != old.sub && (widget.sub == 'teachers' || widget.sub == 'subordinate')) _sub = widget.sub!;
+    if (widget.sub != old.sub && const {'teachers', 'subordinate', 'invites'}.contains(widget.sub)) _sub = widget.sub!;
   }
 
   @override
@@ -190,6 +183,7 @@ class _StaffPlaceState extends State<StaffPlace> {
         final wide = isWide(context);
         final q = _q.trim().toLowerCase();
         bool match(_Person p) => q.isEmpty || p.name.toLowerCase().contains(q) || p.title.toLowerCase().contains(q) || p.roles.toLowerCase().contains(q);
+        final inInvites = _sub == 'invites' && keep;
         final teachers = _sub == 'teachers';
         final all = [for (final p in d.people) if (p.teacher == teachers) p];
         void open(_Person p) => keep ? openPersonPage(context, p.id) : (canView ? openPerson(context, p.id) : null);
@@ -199,7 +193,32 @@ class _StaffPlaceState extends State<StaffPlace> {
             ? ('Add a teacher', () => go(context, const InvitePage(teacher: true)))
             : ('Add someone', () => go(context, const InvitePage()));
         final make = teachers ? const Make('teachers') : const Make('staff');
-        final invitesButton = keep && d.invites > 0 ? _InvitesButton(count: d.invites, onPressed: () => go(context, const PeopleArea(tab: 'invites', only: true))) : null;
+        // the tabs: in the sidebar when it shows them, else a row here; Invites only for those who keep the staff
+        final tabs = NavShows.has(context, 'people.staff')
+            ? null
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? (keep ? 500 : 360) : double.infinity),
+                child: Segments<String>(
+                  items: [('subordinate', 'Subordinate'), ('teachers', 'Teachers'), if (keep) ('invites', d.invites > 0 ? 'Invites · ${d.invites}' : 'Invites')],
+                  value: inInvites ? 'invites' : (_sub == 'teachers' ? 'teachers' : 'subordinate'),
+                  onChanged: (v) => setState(() {
+                    _lastStaffSub = _sub = v;
+                    _shown = pageSize;
+                  }),
+                ),
+              );
+        if (inInvites) {
+          return SectionPage(
+            fab: add == null ? null : areaFab(context, addLabel, add, make: make),
+            children: [
+              ListPage(
+                tabs: tabs,
+                add: add == null ? null : AddAction(addLabel!, add, make: make, icon: LucideIcons.userPlus),
+                child: TabBody(id: 'invites', child: InvitesTab(onAdd: canInvite ? () => go(context, const InvitePage()) : null)),
+              ),
+            ],
+          );
+        }
         final search = ExSearchField(onChanged: (v) => setState(() {
             _q = v;
             _shown = pageSize;
@@ -254,20 +273,7 @@ class _StaffPlaceState extends State<StaffPlace> {
           children: [
             // no title (the menu and the tabs say where one is): the tabs, the invites waiting, the filter and the add button share one row
             ListPage(
-              tabs: NavShows.has(context, 'people.staff')
-                  ? null
-                  : ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: wide ? 360 : double.infinity),
-                child: Segments<String>(
-                  items: const [('subordinate', 'Subordinate'), ('teachers', 'Teachers')],
-                  value: _sub,
-                  onChanged: (v) => setState(() {
-                    _lastStaffSub = _sub = v;
-                    _shown = pageSize;
-                  }),
-                ),
-              ),
-              tools: [?invitesButton],
+              tabs: tabs,
               add: add == null ? null : AddAction(addLabel!, add, make: make, icon: LucideIcons.userPlus),
               child: TabBody(
                 id: _sub,
@@ -429,36 +435,6 @@ class _Person {
   _Person withMeta(String teaches, String? license) => _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties, depts: depts, roleIds: roleIds);
   _Person withExtra(int? photo, List<String> specialties, {List<String> depts = const [], List<String> roleIds = const []}) =>
       _Person(id, name, title, status, teacher, roles, waiting, phone: phone, teaches: teaches, license: license, photo: photo, specialties: specialties, depts: depts, roleIds: roleIds);
-}
-
-/// A small pill button with the number of invites waiting; opens their list.
-class _InvitesButton extends StatelessWidget {
-  const _InvitesButton({required this.count, required this.onPressed});
-  final int count;
-  final VoidCallback onPressed;
-  @override
-  Widget build(BuildContext context) => ExHint(
-    message: 'Invites waiting',
-    child: Material(
-      color: Tint.amber.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.chip)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Rad.chip),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.person_add_alt, size: 17, color: Tint.amber.fg),
-              const SizedBox(width: 6),
-              Text('Invites $count', style: Ex.text(size: 13, weight: FontWeight.w700, color: Tint.amber.fg)),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 /// Guardians: each with their children (and class), whether they are in the app, and their phone for those who may see it.

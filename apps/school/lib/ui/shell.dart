@@ -50,8 +50,10 @@ import '../screens/classes.dart';
 import '../screens/classes_scan.dart' show ScanUploads;
 import '../screens/finance.dart';
 import '../screens/file_queue.dart';
-import '../screens/subjects.dart' show SubjectsPage;
+import '../settings/settings_parts.dart' show hasSettings;
+import '../settings/settings_place.dart' show SettingsPlace;
 import 'nav.dart';
+import 'nav_rail.dart';
 import '../screens/office.dart';
 import '../screens/mpesa.dart' show ChannelsPage;
 import '../screens/office_fees.dart' show FeesArea;
@@ -104,6 +106,8 @@ const _destInfo = {
   'notices': Dest('notices', 'Notices', Icons.campaign_outlined, 'School'),
   // the old School section: Settings, Health, Discipline and History
   'admin': Dest('admin', 'Administration', Icons.account_balance_outlined, 'School'),
+  // the school's own settings, in parts: School, Academics, Finance, Online, ID cards, Records
+  'settings': Dest('settings', 'Settings', LucideIcons.settings, 'School'),
   // what the old Records page held, one page each (see recordAreas in access.dart)
   'library': Dest('library', 'Library', LucideIcons.library, 'Facilities'),
   'labs': Dest('labs', 'Laboratories', LucideIcons.flaskConical, 'Facilities'),
@@ -131,7 +135,7 @@ const _oldNames = {
 const _myWork = Dest('children', 'My work', Icons.person_outline, 'Family');
 
 /// Which destinations earn a bar slot first: the most personal, then the most used office work.
-const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academics', 'finance', 'notices', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'admin'];
+const _priority = ['lessons', 'online', 'children', 'classes', 'people', 'academics', 'finance', 'notices', 'library', 'labs', 'boarding', 'kitchen', 'stores', 'equipment', 'admin', 'settings'];
 
 /// The destinations that hold tabs and have a bottom bar of their own on phones.
 const tabbedDests = {'people', 'admin'};
@@ -153,6 +157,7 @@ List<Dest> destsFor(Access a) {
           (k == 'finance' && hasFinanceMenu(a)) ||
           k == 'notices' ||
           (k == 'admin' && adminTabsFor(a).isNotEmpty) ||
+          (k == 'settings' && hasSettings(a)) ||
           records.contains(k))
         k == 'children' && a.studentOnly ? _myWork : _destInfo[k]!,
   ];
@@ -179,7 +184,7 @@ List<NavNode> navOf(Access a, {required bool hasCurrentTerm}) {
 /// The menus whose tabs the sidebar shows as its own rows (so the pages inside leave their row of tabs out).
 Set<String> navShown(List<NavNode> nodes) => {
   for (final n in nodes)
-    if (n.group && const {'people', 'academics', 'finance', 'admin'}.contains(n.key)) ...[n.key, if (n.key == 'people') 'people.staff'],
+    if (n.group && const {'people', 'academics', 'finance', 'admin', 'settings'}.contains(n.key)) ...[n.key, if (n.key == 'people') 'people.staff'],
 };
 
 /// The phone bar: Home, up to three destinations, and More when anything is left over.
@@ -213,10 +218,11 @@ Widget destPage(String key, {PlaceAt? at}) => switch (key) {
   'classes' => const ClassesScreen(),
   'people' => PeoplePlace(at: at),
   'admin' => AdminPlace(at: at),
+  'settings' => SettingsPlace(at: at),
   'notices' => NoticesPlace(sub: at?.sub),
   'more' => const MorePage(),
   'today' => const TodayScreen(),
-  'academics' => at?.tab == 'subjects' ? const SubjectsPage(embedded: true) : const AcademicsScreen(),
+  'academics' => const AcademicsScreen(),
   'finance' => FinanceScreen(at: at),
   'fees/todo' => const FeesArea(tab: 'todo', only: true),
   'fees/structures' => const FeesArea(tab: 'structures', only: true),
@@ -303,6 +309,14 @@ class _SchoolShellState extends State<SchoolShell> {
 
   /// Set each build: this person has only Home (no bar).
   bool _single = false;
+
+  /// The sidebar folded to icons (wide screens): what this person chose on this device, kept between visits.
+  late bool _folded = storedFolded() ?? false;
+
+  void _fold([bool? to]) {
+    setState(() => _folded = to ?? !_folded);
+    storeFolded(_folded);
+  }
 
   /// Menus opened as pages of their own on a phone, and the request a link makes of one that is already open.
   final _pushed = <String, int>{};
@@ -403,7 +417,7 @@ class _SchoolShellState extends State<SchoolShell> {
     final at = link.tab != null || link.sub != null || link.arg != null ? PlaceAt(tab: link.tab, sub: link.sub, arg: link.arg) : null;
     final onTop = ModalRoute.of(context)?.isCurrent ?? true;
     // someone with no bar (a guardian, staff with no role) has only Home: a menu they may open comes as a page of its own
-    final alone = _single && const {'people', 'academics', 'finance', 'notices', 'admin'}.contains(dest);
+    final alone = _single && const {'people', 'academics', 'finance', 'notices', 'admin', 'settings'}.contains(dest);
     if (alone || (!wide && (!_barKeys.contains(dest) || !onTop))) {
       // a menu already open as a page of its own switches tab instead of opening a second one
       if (at != null && (_pushed[dest] ?? 0) > 0) {
@@ -527,6 +541,10 @@ class _SchoolShellState extends State<SchoolShell> {
             bindings: {
               const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openSearch(_inner, ctx),
               const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openSearch(_inner, ctx),
+              if (isWide(context)) ...{
+                const SingleActivator(LogicalKeyboardKey.keyB, control: true): _fold,
+                const SingleActivator(LogicalKeyboardKey.keyB, meta: true): _fold,
+              },
             },
             child: Focus(
               autofocus: true,
@@ -625,24 +643,40 @@ class _SchoolShellState extends State<SchoolShell> {
     return Scaffold(
       body: Row(
         children: [
-          Container(
-            width: 252,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            width: _folded ? sideFolded : sideOpen,
             decoration: const BoxDecoration(color: Ex.white, border: Border(right: BorderSide(color: kCardBorder))),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SchoolSwitcher(current: ctx, test: isTestSchool(ctx.id, _sync.ready)),
-                  const SizedBox(height: 8),
-                  if (!single)
-                    Expanded(
-                      child: SideNav(nodes: _nodes, section: _section, childKey: _childKey, onOpen: _tab, onOpenChild: _select),
-                    )
-                  else
-                    const Spacer(),
-                  const Divider(height: 1, color: kLine),
-                  AccountTile(sync: _sync),
-                ],
+            child: ClipRect(
+              child: LayoutBuilder(
+                // the icons show once the sidebar is narrow, the words while it is wide, so nothing is ever squeezed in between
+                builder: (context, box) {
+                  final rail = box.maxWidth < 150;
+                  return SafeArea(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SchoolSwitcher(current: ctx, test: isTestSchool(ctx.id, _sync.ready), compact: rail),
+                        const SizedBox(height: 8),
+                        if (!single)
+                          Expanded(
+                            child: SchoolWatch<Map<String, int>>(
+                              tables: navBadgeTables,
+                              query: (db, s) => navBadges(s, _nodes),
+                              builder: (context, badges) => rail
+                                  ? NavRail(nodes: _nodes, section: _section, childKey: _childKey, holding: _holdingOf(_nodes, _section), badges: badges, onOpen: _tab, onOpenChild: _select)
+                                  : SideNav(nodes: _nodes, section: _section, childKey: _childKey, badges: badges, onOpen: _tab, onOpenChild: _select),
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        const Divider(height: 1, color: kLine),
+                        AccountTile(sync: _sync, compact: rail),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -655,6 +689,24 @@ class _SchoolShellState extends State<SchoolShell> {
                   decoration: const BoxDecoration(color: kBg, border: Border(bottom: BorderSide(color: kLine))),
                   child: Row(
                     children: [
+                      if (!single) ...[
+                        ExHint(
+                          message: _folded ? 'Show the menu (Ctrl+B)' : 'Fold the menu to icons (Ctrl+B)',
+                          child: Semantics(
+                            button: true,
+                            label: _folded ? 'Show the menu' : 'Fold the menu to icons',
+                            excludeSemantics: true,
+                            onTap: _fold,
+                            child: InkWell(
+                              key: const Key('fold-menu'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: _fold,
+                              child: SizedBox(width: 44, height: 44, child: Icon(_folded ? LucideIcons.panelLeftOpen : LucideIcons.panelLeftClose, size: 20, color: kMuted)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       if (_history.canGoBack) ...[
                         BackSquare(size: 38, onPressed: _back),
                         const SizedBox(width: 12),
@@ -713,12 +765,19 @@ String _currency(String? country) => switch (country) {
   _ => 'KSh',
 };
 
+/// The menu that holds the open page (a group whose destination, or one of whose places, is the section).
+String? _holdingOf(List<NavNode> nodes, String section) =>
+    nodes.where((n) => n.group && (n.key == section || n.dest == section || n.children.any((c) => c.key == section))).firstOrNull?.key;
+
 /// The desktop sidebar: Home, then each menu of [navOf] as a row. A menu with several places (People, Academics, Finance, Administration,
 /// Teaching, Facilities, Stock) opens and closes, one at a time, with its places as the rows inside; the one holding the open page starts open.
 /// [onOpen] gets a destination (people, lessons ...), [onOpenChild] a place inside one (people.students, finance.pay, academics.timetable ...).
 class SideNav extends StatefulWidget {
-  const SideNav({super.key, required this.nodes, required this.section, required this.onOpen, this.onOpenChild, this.childKey});
+  const SideNav({super.key, required this.nodes, required this.section, required this.onOpen, this.onOpenChild, this.childKey, this.badges = const {}});
   final List<NavNode> nodes;
+
+  /// The number waiting at a menu or a place (by key), shown as a small badge on its row.
+  final Map<String, int> badges;
   final String section;
 
   /// The place shown inside the open menu (null: the first).
@@ -763,13 +822,14 @@ class _SideNavState extends State<SideNav> {
       ),
       for (final n in widget.nodes)
         if (!n.group)
-          _NavItem(key: ValueKey('nav-${n.key}'), icon: n.icon, label: n.label, selected: widget.section == n.key, onTap: () => widget.onOpen(n.key))
+          _NavItem(key: ValueKey('nav-${n.key}'), icon: n.icon, label: n.label, selected: widget.section == n.key, badge: widget.badges[n.key] ?? 0, onTap: () => widget.onOpen(n.key))
         else ...[
           _NavItem(
             key: ValueKey('nav-${n.key == 'teaching' || n.key == 'facilities' || n.key == 'stock' ? n.label : n.key}'),
             icon: n.icon,
             label: n.label,
             selected: false,
+            badge: _open == n.key ? 0 : (widget.badges[n.key] ?? 0),
             open: _open == n.key,
             // the section of the open page stays marked when it is closed
             strong: _holding == n.key,
@@ -792,6 +852,7 @@ class _SideNavState extends State<SideNav> {
                   icon: c.icon,
                   label: c.label,
                   selected: _selectedChild(n, c),
+                  badge: widget.badges[c.key] ?? 0,
                   onTap: () => c.key.contains('.') && widget.onOpenChild != null ? widget.onOpenChild!(c.key) : widget.onOpen(c.key),
                 ),
               ),
@@ -802,7 +863,10 @@ class _SideNavState extends State<SideNav> {
 
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.open, this.strong = false});
+  const _NavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.open, this.strong = false, this.badge = 0});
+
+  /// How many are waiting here (a number at the end of the row).
+  final int badge;
 
   /// A section that opens and closes: whether it is open (null: a place, with no arrow).
   final bool? open;
@@ -829,6 +893,7 @@ class _NavItem extends StatelessWidget {
               Expanded(
                 child: Text(label, style: Ex.text(size: 14.5, weight: selected || strong ? FontWeight.w700 : FontWeight.w500, color: selected || strong ? Ex.ink : kBody)),
               ),
+              if (badge > 0) Padding(padding: EdgeInsets.only(left: 6, right: open != null ? 4 : 0), child: RailBadge(count: badge)),
               if (open != null) Icon(open! ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: kMuted),
             ],
           ),
@@ -839,9 +904,12 @@ class _NavItem extends StatelessWidget {
 }
 
 class _SchoolSwitcher extends StatelessWidget {
-  const _SchoolSwitcher({required this.current, this.test = false});
+  const _SchoolSwitcher({required this.current, this.test = false, this.compact = false});
   final SchoolCtx current;
   final bool test;
+
+  /// The sidebar is folded: only the school's logo.
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final others = session.user.schools().where((s) => s['membership'] == 1 && s['id'] != current.id).toList();
@@ -858,7 +926,9 @@ class _SchoolSwitcher extends StatelessWidget {
         for (final s in others) ExMenuItem(s['id'] as String, s['name'] as String, leading: SchoolLogo(name: s['name'] as String, id: s['id'] as String, size: 26)),
         const ExMenuItem('*', 'All your schools', icon: Icons.apps),
       ],
-      child: Padding(
+      child: compact
+          ? Padding(padding: const EdgeInsets.fromLTRB(0, 18, 0, 10), child: Center(child: SchoolLogo(name: current.name, id: current.id, size: 40)))
+          : Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 12, 10),
         child: Row(
           children: [

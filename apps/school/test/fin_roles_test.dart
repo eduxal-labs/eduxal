@@ -16,9 +16,9 @@ void main() {
     late dynamic base;
     setUp(() async => base = await memorySchool(test: false));
 
-    test('the owner sees all fourteen, in order, and Pay for their own', () async {
+    test('the owner sees all thirteen, in order, and Pay for their own', () async {
       final tabs = financeTabs(base.access as dynamic);
-      expect(tabs.take(14).toList(), ['dashboard', 'fees', 'payments', 'receipts', 'expenditure', 'budgets', 'accounting', 'bank', 'payroll', 'scholarships', 'procurement', 'reports', 'periods', 'settings']);
+      expect(tabs.take(13).toList(), ['dashboard', 'fees', 'payments', 'receipts', 'expenditure', 'budgets', 'accounting', 'bank', 'payroll', 'scholarships', 'procurement', 'reports', 'periods']);
     });
 
     test('a clerk who takes payments and posts small expenses sees those places and not the books', () async {

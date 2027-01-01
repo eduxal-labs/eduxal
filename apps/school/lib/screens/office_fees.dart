@@ -2,7 +2,7 @@
 // approve, credit to apply, M-Pesa prompts that did not go through), Payments (latest, each can be
 // reversed), Owing (send invoices to guardians: one, a class or everyone; invoices_send.dart), Structures (published ones are locked; copy to next term); credit held is listed under Payments. Payment
 // details (M-Pesa channels, channels.manage) is an icon button beside the tabs. The sheets and the
-// structure page are in office_b_fees.dart; prompts in mpesa.dart; payment details are in Administration > Settings.
+// structure page are in office_b_fees.dart; prompts in mpesa.dart; payment details are in Settings > Finance.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
