@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../data/term_words.dart';
 
 /// A term as a span of time, for finding which one a date falls in.
 class TermSpan {
@@ -16,10 +17,15 @@ class TermSpan {
   final int ends;
 }
 
-/// Every term, oldest first.
+/// Every term, oldest first, named by its number and its year: Term II 2027 (a term with no number of its own keeps the name it has).
 List<TermSpan> termSpans(Db db) => [
-  for (final r in db.select('SELECT id, name, starts, ends FROM terms ORDER BY starts'))
-    TermSpan(hexOf(r['id']), (r['name'] as String?) ?? '', (r['starts'] as int?) ?? 0, (r['ends'] as int?) ?? 0),
+  for (final r in db.select('SELECT t.id, t.name, t.number, t.year, t.starts, t.ends, y.name AS yname FROM terms t LEFT JOIN years y ON y.id = t.academic ORDER BY t.starts'))
+    TermSpan(
+      hexOf(r['id']),
+      r['number'] is int ? termTitle(r['number'] as int, (r['yname'] as String?) ?? '${r['year'] ?? ''}') : ((r['name'] as String?) ?? ''),
+      (r['starts'] as int?) ?? 0,
+      (r['ends'] as int?) ?? 0,
+    ),
 ];
 
 /// The term a date falls in (its day counts: a term ends at the end of its last day), or null when it falls in none.

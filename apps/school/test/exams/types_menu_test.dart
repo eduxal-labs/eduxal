@@ -24,7 +24,7 @@ Future<void> _toExams(WidgetTester t) async {
     await t.tap(find.text('Academics').first);
     await _calm(t);
     if (find.text('Exams').evaluate().isEmpty) {
-      await t.tap(find.text('Term 1').first);
+      await t.tap(find.text('Term I').first);
       await _calm(t);
     }
   }

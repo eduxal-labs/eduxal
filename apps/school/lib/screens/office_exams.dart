@@ -357,11 +357,11 @@ class ClassReportsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<(List<Map<String, Object?>>, ReportSet?)>(
-      tables: const {'reports', 'students', 'bands'},
+      tables: const {'reports', 'students', 'bands', 'school_bands'},
       query: (db, s) {
         final rows = db.select(
           '''SELECT r.id, r.mean, r.rank, r.cohort, r.comment, r.remark, r.status, r.published, st.id AS sid, st.name, st.number, b.label AS band
-             FROM reports r JOIN students st ON st.id = r.student LEFT JOIN bands b ON b.id = r.band
+             FROM reports r JOIN students st ON st.id = r.student LEFT JOIN (SELECT id, label FROM bands UNION ALL SELECT id, label FROM school_bands) b ON b.id = r.band
              WHERE r.term = ? AND r.stream = ? AND r.exam IS ? ORDER BY r.rank IS NULL, r.rank, st.name''',
           [set.term, set.stream, set.exam],
         );
