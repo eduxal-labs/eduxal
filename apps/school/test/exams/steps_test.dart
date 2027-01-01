@@ -14,6 +14,8 @@ import 'package:eduxal_school/exams/steps_page.dart';
 import 'package:flutter/widgets.dart' show EditableText, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/page_name.dart';
+
 import '../support/harness.dart';
 import 'exam_school.dart';
 import 'kit.dart';
@@ -88,7 +90,7 @@ void main() {
     // another device: the same school rows, a new page for the exam
     await pumpPage(t, s, ExamStepsPage(exam: exam), size: const Size(500, 2600));
     expect(find.text('Step 3 of 8 · Subjects and papers'), findsOneWidget);
-    expect(find.text('Mid'), findsWidgets);
+    expect(pageNamed('Mid'), findsWidgets);
     await t.pump(const Duration(seconds: 8));
   });
 

@@ -11,6 +11,8 @@ import 'package:eduxal_school/ui/search.dart' show search;
 import 'package:eduxal_school/work/work_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/class_school.dart';
@@ -147,7 +149,7 @@ void main() {
       final s = await school('teacher', grants: _all);
       await pumpPage(t, s, ScoresPage(item: item));
       await t.pumpAndSettle();
-      expect(find.textContaining('Enter scores by hand'), findsWidgets);
+      expect(pageNamed('Enter scores by hand'), findsWidgets);
       expect(find.textContaining('not one you teach'), findsNothing);
       final h = await school('head', grants: _all);
       await pumpPage(t, h, ScoresPage(item: item));

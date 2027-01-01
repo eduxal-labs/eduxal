@@ -11,6 +11,8 @@ import 'package:flutter/widgets.dart' show EditableText;
 import 'package:material_ui/material_ui.dart' show FilledButton;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/page_name.dart';
+
 import '../support/harness.dart';
 import 'exam_school.dart';
 import 'kit.dart';
@@ -28,7 +30,7 @@ void main() {
     expect(find.text('Written test'), findsOneWidget);
     await t.tap(find.text('Written test'));
     await t.pumpAndSettle();
-    expect(find.text('Keep the results of an exam'), findsOneWidget);
+    expect(pageNamed('Keep the results of an exam'), findsOneWidget);
   });
 
   testWidgets('setting up a kept exam: name, grades with classes, subjects with marks, saved as an exam and its papers', (t) async {

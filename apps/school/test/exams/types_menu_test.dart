@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/shell_kit.dart';
+import '../support/page_name.dart';
 import 'exam_school.dart';
 import 'kit.dart' show queued;
 import 'types_kit.dart';
@@ -81,7 +82,7 @@ void main() {
       await t.tap(find.text('Supplementary exam'));
       await t.pumpAndSettle();
       expect(find.byType(SuppSetupPage), findsOneWidget);
-      expect(find.text('New supplementary exam'), findsOneWidget);
+      expect(pageNamed('New supplementary exam'), findsOneWidget);
     });
   }
 }

@@ -9,6 +9,8 @@ import 'package:eduxal_school/screens/roles_tab.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/filters.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart' show idOf, pumpPage;
@@ -433,7 +435,7 @@ void main() {
       expect(queued(s, 'relations', 'assign'), 1);
       await t.tap(find.byTooltip('Give this role'));
       await t.pumpAndSettle();
-      expect(find.text('Give a role'), findsWidgets);
+      expect(pageNamed('Give a role'), findsWidgets);
       expect(t.takeException(), isNull);
     });
 

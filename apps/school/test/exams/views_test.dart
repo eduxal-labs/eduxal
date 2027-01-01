@@ -12,6 +12,8 @@ import 'package:eduxal_school/exams/tt_pdf.dart';
 import 'package:eduxal_school/exams/tt_views.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/page_name.dart';
+
 import '../support/grants.dart';
 import '../support/harness.dart';
 import 'exam_school.dart';
@@ -130,7 +132,7 @@ void main() {
     expect(find.text('See them all'), findsOneWidget);
     await t.tap(find.text('See them all'));
     await t.pumpAndSettle();
-    expect(find.text('My duties'), findsWidgets);
+    expect(pageNamed('My duties'), findsWidgets);
     expect(find.text('Move'), findsNothing);
     expect(find.text('Exam'), findsNothing, reason: 'no choice of views: only their own');
     // nothing at all before the timetable is published

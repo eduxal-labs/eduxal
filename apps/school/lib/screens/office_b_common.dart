@@ -66,7 +66,7 @@ class AreaPage extends StatelessWidget {
     final loose = route is PageRoute && Scaffold.maybeOf(context) == null;
     final back = wide && route is PageRoute && !route.isFirst;
     final body = _body(context, wide: wide, back: back, named: loose || back);
-    return loose ? _PushedFrame(title: title, wide: wide, child: body) : body;
+    return loose ? _PushedFrame(wide: wide, child: body) : body;
   }
 
   /// The tools, and the Generate button when the page has no + of its own.
@@ -184,10 +184,9 @@ class AreaPage extends StatelessWidget {
 }
 
 /// What an Office page needs when it is opened as a route of its own: the themed background, the back button,
-/// the page's name and Search, as a destination opened from More has them (see DestPage).
+/// and Search, as a destination opened from More has them (see DestPage).
 class _PushedFrame extends StatelessWidget {
-  const _PushedFrame({required this.title, required this.wide, required this.child});
-  final String title;
+  const _PushedFrame({required this.wide, required this.child});
   final bool wide;
   final Widget child;
 
@@ -201,7 +200,6 @@ class _PushedFrame extends StatelessWidget {
           titleSpacing: 4,
           leadingWidth: 62,
           leading: const Center(child: BackSquare(size: 40)),
-          title: pageName(title),
           actions: [
             slot,
             if (ctx != null) IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),

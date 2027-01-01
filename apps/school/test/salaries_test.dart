@@ -9,6 +9,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -254,7 +256,7 @@ void main() {
       expect(find.textContaining('Month'), findsNothing);
       await t.tap(find.text('Caroline Achieng'));
       await t.pumpAndSettle();
-      expect(find.text('Pay for Caroline Achieng'), findsOneWidget);
+      expect(pageNamed('Pay for Caroline Achieng'), findsOneWidget);
       expect(find.byKey(const Key('pay-basic')), findsOneWidget);
       expect(find.textContaining('Month'), findsNothing);
     });

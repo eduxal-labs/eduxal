@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -230,7 +232,7 @@ void main() {
     final s = await school();
     seed(s);
     await open(t, s, size: const Size(1280, 900));
-    expect(find.text('Dispensary'), findsOneWidget);
+    expect(pageNamed('Dispensary'), findsOneWidget);
     expect(find.text('Restock'), findsNothing);
     await tab(t, 'Stock');
     expect(find.byTooltip('Restock'), findsOneWidget, reason: 'the + is an icon button with a tooltip, not a wordy button');

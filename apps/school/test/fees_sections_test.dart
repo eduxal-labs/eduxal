@@ -22,6 +22,8 @@ import 'package:eduxal_school/screens/waiver_new.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart';
@@ -122,7 +124,7 @@ void main() {
       expect(t.takeException(), isNull);
       await t.tap(find.text('Publish').first);
       await t.pumpAndSettle();
-      expect(find.text('Who gets it?'), findsWidgets);
+      expect(pageNamed('Who gets it?'), findsWidgets);
       expect(find.text('Brian Otieno'), findsNothing, reason: 'not in Grade 1');
       await t.tap(find.text('Amina Wanjiru'));
       await t.pumpAndSettle();

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/exam_school.dart';
+import '../support/page_name.dart';
 import '../support/shots.dart';
 
 String hex(List<int> v) => v.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
@@ -24,7 +25,7 @@ void main() {
         for (final tab in PageTab.values) {
           await shoot(t, s.ctx, AnalysisPage(tab: tab, cls: hex(s.data.classes.first), student: tab == PageTab.student ? hex(s.data.students.first) : null), Size(w, 4200), 'x', text: text, write: false, waits: 6);
           expect(t.takeException(), isNull, reason: '${tab.name} at $label x$text');
-          expect(find.text('Analysis'), findsWidgets);
+          expect(pageNamed('Analysis'), findsWidgets);
         }
       }, timeout: const Timeout(Duration(minutes: 4)));
     }
@@ -56,7 +57,7 @@ void main() {
     final s = await examSchool(spec, role: 'guardian', id: id());
     await shoot(t, s.ctx, ChildProgressPage(student: hex(s.data.students.first)), const Size(390, 3600), 'x', write: false, waits: 8);
     expect(t.takeException(), isNull);
-    expect(find.text('Progress'), findsWidgets);
+    expect(pageNamed('Progress'), findsWidgets);
     expect(find.textContaining('Class mean'), findsNothing);
     expect(find.textContaining('against the class'), findsNothing);
     // someone else's child is refused
@@ -101,10 +102,10 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
       await t.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('Analysis'), findsWidgets);
+    expect(pageNamed('Analysis'), findsWidgets);
     expect(await t.binding.handlePopRoute(), isTrue);
     await t.pumpAndSettle();
-    expect(find.text('Analysis'), findsNothing);
+    expect(pageNamed('Analysis'), findsNothing);
   });
 
   testWidgets('tap targets on a phone are at least 44 pixels', (t) async {

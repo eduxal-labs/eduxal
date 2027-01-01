@@ -3,10 +3,8 @@
 import 'package:eduxal_school/screens/academics.dart' show AcademicsScreen, TermPage;
 import 'package:eduxal_school/screens/places.dart';
 import 'package:eduxal_school/session.dart' show session;
-import 'package:eduxal_school/ui/nav.dart';
-import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
-import 'package:flutter/widgets.dart' show Key, Size, ValueKey;
+import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/shell_kit.dart';

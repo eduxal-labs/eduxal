@@ -32,6 +32,8 @@ import 'package:eduxal_school/ui/shell.dart' show DestPage, destsFor, moreDestsF
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/page_name.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp, MaterialPageRoute, Scaffold, TextButton;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -645,7 +647,7 @@ void main() {
           );
           await t.tap(find.text('Open ${r.key}'));
           await settle(t);
-          expect(find.text(r.title), findsWidgets, reason: 'the page names itself');
+          expect(pageNamed(r.title), findsWidgets, reason: 'the page names itself');
           expect(t.takeException(), isNull);
           await t.binding.handlePopRoute();
           await settle(t);
