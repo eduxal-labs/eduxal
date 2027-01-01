@@ -9,6 +9,7 @@ import 'package:eduxal_school/ui/icons.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'grade_fold.dart';
 import 'plan.dart';
 import 'steps_ctl.dart';
 
@@ -109,25 +110,34 @@ class CoverStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Note('What each paper asks about. At first it is what has been taught so far, where that is known. Tap a paper to choose topics and lessons.', tint: Tint.muted),
-        for (final g in c.plan.grades)
-          Group(
-            title: names[g] ?? 'Grade',
-            top: 20,
-            empty: 'No paper here.',
-            children: [
-              for (final sub in c.plan.subjects[g] ?? const <PlanSubject>[])
-                if (sub.on)
-                  for (final p in sub.papers)
-                    Item(
-                      icon: (c.plan.cover[p.id]?.isEmpty ?? true) ? Icons.warning_amber_rounded : Icons.checklist,
-                      tint: (c.plan.cover[p.id]?.isEmpty ?? true) ? Tint.amber : Tint.ink,
-                      title: '${sub.name}${p.name.isEmpty ? '' : ' · ${p.name}'}',
-                      meta: '${_meta(c.plan.cover[p.id])} · ${p.marks} marks',
-                      chevron: true,
-                      onTap: () => go(context, CoveragePage(c: c, paper: p.id)),
-                    ),
-            ],
-          ),
+        // the grades are listed closed, each with how many papers still have nothing chosen; a tap opens one and closes the other
+        GradeFolds(
+          top: 20,
+          items: [
+            for (final g in c.plan.grades)
+              () {
+                final papers = [for (final sub in c.plan.subjects[g] ?? const <PlanSubject>[]) if (sub.on) for (final p in sub.papers) (sub, p)];
+                final empty = papers.where((x) => c.plan.cover[x.$2.id]?.isEmpty ?? true).length;
+                return GradeFoldItem(
+                  id: g,
+                  title: names[g] ?? 'Grade',
+                  tint: empty > 0 ? Tint.amber : Tint.ink,
+                  summary: papers.isEmpty ? 'No paper here' : '${plural(papers.length, 'paper')}${empty == 0 ? ', all with something chosen' : ', $empty with nothing chosen yet'}',
+                  body: (context) => foldRows([
+                    for (final (sub, p) in papers)
+                      Item(
+                        icon: (c.plan.cover[p.id]?.isEmpty ?? true) ? Icons.warning_amber_rounded : Icons.checklist,
+                        tint: (c.plan.cover[p.id]?.isEmpty ?? true) ? Tint.amber : Tint.ink,
+                        title: '${sub.name}${p.name.isEmpty ? '' : ' · ${p.name}'}',
+                        meta: '${_meta(c.plan.cover[p.id])} · ${p.marks} marks',
+                        chevron: true,
+                        onTap: () => go(context, CoveragePage(c: c, paper: p.id)),
+                      ),
+                  ]),
+                );
+              }(),
+          ],
+        ),
       ],
     );
   }

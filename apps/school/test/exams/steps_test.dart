@@ -11,7 +11,7 @@ import 'package:eduxal_school/exams/plan.dart';
 import 'package:eduxal_school/exams/steps_cover.dart';
 import 'package:eduxal_school/exams/steps_ctl.dart';
 import 'package:eduxal_school/exams/steps_page.dart';
-import 'package:flutter/widgets.dart' show EditableText, ValueKey;
+import 'package:flutter/widgets.dart' show EditableText, Semantics, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/harness.dart';
@@ -119,8 +119,22 @@ void main() {
     final plan = startingPlan(s.db, termNumber: 1);
     final c = StepsCtl(s, term: hx(X.term), plan: plan, name: 'End', starts: 0, ends: 0, step: 2);
     await pumpPage(t, s, ExamStepsPage(ctl: c), size: const Size(500, 2600));
+    // the grades are listed closed, each with one line of what is set in it; a tap opens one and closes the other
+    expect(find.text('Art'), findsNothing);
+    expect(find.textContaining('subjects, out of 100, 120 min'), findsWidgets);
+    await t.tap(find.bySemanticsLabel(RegExp(r'^Form 4\. ')));
+    await t.pumpAndSettle();
     expect(find.text('Mathematics'), findsWidgets);
     expect(find.text('Art'), findsOneWidget);
+    // opening the other grade closes this one; all subjects of that grade get the same marks, and the first grade is not touched
+    await t.tap(find.bySemanticsLabel(RegExp(r'^Form 3\. ')));
+    await t.pumpAndSettle();
+    expect(find.text('Art'), findsNothing, reason: 'Form 4 closed when Form 3 opened');
+    await t.enterText(find.descendant(of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'All Form 3 subjects out of'), matching: find.byType(EditableText)), '60');
+    await t.tap(find.byTooltip('Apply').at(2));
+    await t.pumpAndSettle();
+    expect(c.plan.subjects[hx(X.form3)]!.every((x) => x.papers.every((p) => p.marks == 60)), isTrue);
+    expect(c.plan.subjects[hx(X.form4)]!.every((x) => x.papers.every((p) => p.marks == 100)), isTrue, reason: 'the other grade is not touched');
     // the maths paper of Form 4 covers algebra (all of it) and nothing from the lower grade
     final maths = plan.subjects[hx(X.form4)]!.firstWhere((x) => x.name == 'Mathematics');
     final pid = maths.papers.first.id;

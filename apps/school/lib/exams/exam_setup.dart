@@ -352,33 +352,6 @@ class _ExamSetupPageState extends State<ExamSetupPage> {
     ),
   );
 
-  /// "All subjects out of ..." with the way to apply it: to everything, or to one grade.
-  Widget _allRow(String label, TextEditingController c, VoidCallback apply, {EdgeInsets padding = EdgeInsets.zero}) => Padding(
-    padding: padding,
-    child: Row(
-      children: [
-        Expanded(child: Text(label, style: Ex.text(size: 14.5, weight: FontWeight.w500))),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 84,
-          child: Semantics(
-            label: label,
-            textField: true,
-            child: ExTextField(
-              controller: c,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
-              decoration: InputDecoration(isDense: true, filled: true, fillColor: Ex.white, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Tip(icon: Icons.check, label: 'Apply', hint: '$label: apply', onPressed: apply),
-      ],
-    ),
-  );
-
   Widget _subjectRow(String g, SetupSubject sub) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 12, 0),
@@ -481,7 +454,7 @@ class _ExamSetupPageState extends State<ExamSetupPage> {
       if (_grades.isNotEmpty) ...[
         const SizedBox(height: 18),
         CardList([
-          _allRow('All subjects out of', _all, () => _apply(_grades, _all), padding: const EdgeInsets.fromLTRB(16, 6, 8, 6)),
+          AllOutOfRow(label: 'All subjects out of', controller: _all, onApply: () => _apply(_grades, _all)),
         ]),
         GradeFolds(
           top: 14,
@@ -492,7 +465,7 @@ class _ExamSetupPageState extends State<ExamSetupPage> {
                 title: names[g] ?? 'Grade',
                 summary: gradeSummary(_subjects[g] ?? const []),
                 body: (c) => foldRows([
-                  _allRow('All ${names[g] ?? 'Grade'} subjects out of', _forGrade(g), () => _apply([g], _forGrade(g)), padding: const EdgeInsets.fromLTRB(16, 6, 8, 6)),
+                  AllOutOfRow(label: 'All ${names[g] ?? 'Grade'} subjects out of', controller: _forGrade(g), onApply: () => _apply([g], _forGrade(g))),
                   if ((_subjects[g] ?? const []).isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('This grade has no subjects.', style: Ex.text(size: 14, color: kMuted))),
                   for (final sub in _subjects[g] ?? const <SetupSubject>[]) _subjectRow(g, sub),
                 ]),

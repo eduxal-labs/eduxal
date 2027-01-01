@@ -2,6 +2,7 @@
 // open and the page never turns into one long list of subjects. Used wherever an exam lists the subjects of several grades (marks, coverage, times).
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -105,4 +106,43 @@ class _GradeFoldsState extends State<GradeFolds> {
       ],
     );
   }
+}
+
+/// "All subjects out of ..." with a small box for the number and the button that gives it to everything in reach (all grades at the top, one grade inside it).
+class AllOutOfRow extends StatelessWidget {
+  const AllOutOfRow({super.key, required this.label, required this.controller, required this.onApply, this.padding = const EdgeInsets.fromLTRB(16, 6, 8, 6)});
+
+  /// What the number is for, read out and shown: "All subjects out of".
+  final String label;
+  final TextEditingController controller;
+  final VoidCallback onApply;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: Ex.text(size: 14.5, weight: FontWeight.w500))),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 84,
+          child: Semantics(
+            label: label,
+            textField: true,
+            child: ExTextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+              onSubmitted: (_) => onApply(),
+              decoration: InputDecoration(isDense: true, filled: true, fillColor: Ex.white, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Tip(icon: Icons.check, label: 'Apply', hint: '$label: apply', onPressed: onApply),
+      ],
+    ),
+  );
 }
