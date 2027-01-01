@@ -13,6 +13,7 @@ import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'entry_grid.dart';
 import 'exam_data.dart';
+import 'fill_marks.dart';
 import 'kept_import.dart';
 import 'types_data.dart';
 
@@ -245,6 +246,13 @@ class _FillResultsPageState extends State<FillResultsPage> {
             onAction: () => _save(),
             actions: [
               if (s.access.anywhere('exam_work', 'enter')) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste', hint: 'Paste or import results', onPressed: () => _importing(context)),
+              if (mayFillMarks(s) && cls != null && here.isNotEmpty)
+                Tip(
+                  icon: LucideIcons.wandSparkles,
+                  label: 'Test results',
+                  hint: 'Fill in test results for this ${_view == 1 ? 'subject and class' : 'class'}',
+                  onPressed: () => fillMarks(context, exam: widget.exam, stream: cls.id, subject: _view == 1 ? here.where((p) => p.id == paper).firstOrNull?.subject : null),
+                ),
             ],
             children: [
               ...pickers,
