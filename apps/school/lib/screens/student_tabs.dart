@@ -50,26 +50,44 @@ const studentTabList = <StudentTabDef>[
 
 /// The tabs as words; where the words do not fit, as icons (each with its name as a tooltip and for screen readers) and the open tab's name
 /// is shown on the page under them ([StudentTabFrame]).
-class StudentTabBar extends StatelessWidget {
+class StudentTabBar extends StatefulWidget {
   const StudentTabBar({super.key, required this.value, required this.onChanged});
   final String value;
   final ValueChanged<String> onChanged;
 
+  @override
+  State<StudentTabBar> createState() => _StudentTabBarState();
+
   /// Whether the words fit in [room] at this text size.
-  static bool wordsFit(BuildContext context, double room) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final style = Ex.text(size: 13, weight: FontWeight.w600);
-    var total = 8.0;
-    for (final t in studentTabList) {
-      total += (TextPainter(text: TextSpan(text: t.label, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout()).width + 24;
-    }
-    return total <= room;
+  static bool wordsFit(BuildContext context, double room) => _fits(context, room);
+}
+
+bool _fits(BuildContext context, double room) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final style = Ex.text(size: 13, weight: FontWeight.w600);
+  var total = 8.0;
+  for (final t in studentTabList) {
+    total += (TextPainter(text: TextSpan(text: t.label, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout()).width + 24;
+  }
+  return total <= room;
+}
+
+class _StudentTabBarState extends State<StudentTabBar> {
+  final _open = GlobalKey();
+  String get value => widget.value;
+  ValueChanged<String> get onChanged => widget.onChanged;
+
+  @override
+  void didUpdateWidget(StudentTabBar old) {
+    super.didUpdateWidget(old);
+    // the open icon stays in view when the row scrolls sideways
+    if (old.value != widget.value) WidgetsBinding.instance.addPostFrameCallback((_) => _open.currentContext == null ? null : Scrollable.ensureVisible(_open.currentContext!, duration: const Duration(milliseconds: 200), alignment: 0.5));
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      if (wordsFit(context, box.maxWidth)) {
+      if (_fits(context, box.maxWidth)) {
         return Segments<String>(items: [for (final t in studentTabList) (t.key, t.label)], value: value, onChanged: onChanged);
       }
       const cell = 44.0;
@@ -83,6 +101,7 @@ class StudentTabBar extends StatelessWidget {
           children: [
             for (final t in studentTabList)
               Semantics(
+                key: t.key == value ? _open : null,
                 button: true,
                 selected: t.key == value,
                 label: t.label,
@@ -269,22 +288,17 @@ class OverviewTab extends StatelessWidget {
         ? Group(title: 'House and bed', top: 20, children: [Item(icon: LucideIcons.bedDouble, title: '${d.bed!['hname']}', meta: '${d.bed!['cname']}')])
         : null;
 
-    final history = Group(
-      title: 'Classes',
-      top: 20,
-      count: d.places.length,
-      empty: 'Not placed in a class.',
-      children: [
-        for (final p in d.places)
-          Item(
-            icon: Icons.groups_outlined,
-            tint: p['left'] == null ? Tint.teal : Tint.muted,
-            title: streamName(s.db, hexOf(p['stream'])),
-            waiting: p['left'] == null && d.waitPlaces.contains(hexOf(p['stream'])),
-            meta: p['left'] == null ? 'Since ${date(p['joined'] as int?)} · now' : '${date(p['joined'] as int?)} to ${date(p['left'] as int?)}',
-          ),
-      ],
-    );
+    final earlier = d.places.where((p) => p['left'] != null).toList();
+    final history = earlier.isEmpty
+        ? null
+        : Group(
+            title: 'Earlier classes',
+            top: 20,
+            count: earlier.length,
+            children: [
+              for (final p in earlier) Item(icon: Icons.groups_outlined, tint: Tint.muted, title: streamName(s.db, hexOf(p['stream'])), meta: '${date(p['joined'] as int?)} to ${date(p['left'] as int?)}'),
+            ],
+          );
 
     final detailRows = <Widget>[
       ?signInItem(context, student: student, name: (st['name'] as String).split(' ').first, user: st['user'], chain: chain),
@@ -305,6 +319,7 @@ class OverviewTab extends StatelessWidget {
       children: [
         InfoRow('Admission number', '${st['number']}'),
         InfoRow('Admitted', date(st['created'] as int?)),
+        if (current != null) InfoRow('In ${streamName(s.db, hexOf(current['stream']))} since', date(current['joined'] as int?)),
         InfoRow('Gender', genderWord(st['gender'])),
         InfoRow('Date of birth', st['born'] == null ? 'Not given' : date(st['born'] as int)),
         if (boarding) InfoRow('Day or boarding', lodgingWords[boarder ? 1 : 0]),
@@ -331,7 +346,7 @@ class OverviewTab extends StatelessWidget {
       ?transferGroup(context, d.transfer, chain),
       QueuedPhotos(under: 'students/$student/photo', title: 'Photo on this device'),
       details,
-      history,
+      ?history,
       ?mine,
     ];
     if (wide) {

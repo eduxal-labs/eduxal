@@ -186,6 +186,7 @@ class _StudentPageState extends State<StudentPage> {
     final content = ClassScroll(
       top: top,
       tabs: StudentTabBar(value: tab, onChanged: _pick),
+      tabsExtent: wide ? 56 : 64,
       body: TabBody(id: tab, child: Padding(padding: const EdgeInsets.only(top: 6), child: StudentTabFrame(tab: tab, child: body))),
     );
     final page = wide

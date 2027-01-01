@@ -1,7 +1,11 @@
 // A believable school for the class and student pages: one class of 30 with real names, a class teacher, guardians (joined and invited),
 // health notes, absences, exams with marks and report cards, and assessments, assignments and homework with marks.
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:eduxal_school/data/access.dart';
+import 'package:eduxal_school/data/catalogue.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/scope.dart';
 
@@ -29,6 +33,8 @@ Future<SchoolCtx> richSchool({String role = 'owner', List<(String, String)> gran
   // a second subject, and the class teacher (Tabitha), unless the person holds the class
   ins(db, 'subjects', {'id': cid(32), 'grade': cid(10), 'name': 'English', 'position': 2});
   ins(db, 'allocations', {'id': cid(41), 'stream': cid(20), 'subject': cid(32), 'teacher': cid(3), 'weekly': 4, 'doubles': 0});
+  ins(db, 'teachers', {'user': cid(3), 'created': now});
+  ins(db, 'teachers', {'user': bytesOf(me), 'created': now});
   if (role != 'classTeacher') {
     ins(db, 'roles', {'id': cid(70), 'name': 'Class teacher', 'locked': 0, 'enabled': 1, 'source': 0, 'created': now});
     ins(db, 'relations', {'role': cid(70), 'resource': 2, 'object': cid(20), 'kind': 0, 'holder': cid(3), 'created': now});
@@ -61,7 +67,7 @@ Future<SchoolCtx> richSchool({String role = 'owner', List<(String, String)> gran
   }
   // assessments, an assignment (one paper for all) and homework (each their own), with marks for some
   final pieces = [
-    (60 + 20, 'assessments', 'Fractions test', 20, null),
+    (60 + 20, 'assessments', 'Fractions check', 20, null),
     (60 + 21, 'assessments', 'Decimals quiz', 10, null),
     (60 + 22, 'homeworks', 'Ratio assignment', 30, 1),
     (60 + 23, 'homeworks', 'Revision homework', 15, 0),
@@ -86,11 +92,19 @@ Future<SchoolCtx> richSchool({String role = 'owner', List<(String, String)> gran
       ins(db, 'results', {'student': kid(i), 'item': cid(n), 'kind': table == 'assessments' ? 1 : 0, 'score': (marks * (40 + (i * 11 + n) % 55) / 100).round(), 'marker': 1, 'status': 1, 'updated': now});
     }
   }
-  db.touch({for (final t in ['users', 'subjects', 'allocations', 'students', 'conditions', 'attendance', 'exams', 'papers', 'results', 'assessments', 'homeworks', 'roles', 'relations']) t});
+  db.touch({for (final t in ['teachers', 'users', 'subjects', 'allocations', 'students', 'conditions', 'attendance', 'exams', 'papers', 'results', 'assessments', 'homeworks', 'roles', 'relations']) t});
   return s;
 }
 
 int dayStartOf(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   return DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+}
+
+/// The same school seen by someone who holds only these lines (table, action), anywhere in the school.
+SchoolCtx holdingOnly(SchoolCtx base, List<(String, String)> can) {
+  final cat = Catalogue.parse(jsonDecode(File('assets/catalogue.json').readAsStringSync()) as Map<String, dynamic>);
+  Map<String, Object?> g(String t, String a) => {'r': cat.table(t)!.id, 'a': cat.table(t)!.action(a)!.id, 's': 0, 'o': null, 'g': null, 'u': null};
+  final access = Access.compute(base.db, me, cat, {'owner': false, 'can': [for (final (t, a) in can) g(t, a)]});
+  return SchoolCtx(id: base.id, name: base.name, sync: base.sync, access: access, currency: 'KES', openSection: (_) {});
 }
