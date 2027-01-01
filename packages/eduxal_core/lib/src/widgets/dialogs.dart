@@ -26,9 +26,22 @@ bool _hostMounted = false;
 /// On Android it also keeps the whole app clear of the phone's own buttons ([_ClearOfButtons]).
 Widget toastHost(BuildContext context, Widget? child) => _ClearOfButtons(child: Stack(children: [child ?? const SizedBox.shrink(), const _ToastLayer()]));
 
-/// Android draws an app under the phone's back, home and recents buttons, and what lies there cannot be tapped. Every page, sheet, dialog and
-/// message ends above them (beside them when the phone is on its side), so no page has to think of it; the strip under the buttons is
-/// white, as the app's own bar. While the keyboard is open, or a video fills the screen, there is no strip.
+/// True when the phone is steered by swipes and not by back, home and recents buttons. A button bar is about 48 high (Samsung's too); the swipe
+/// line is about 15 to 24, or 0 when hidden. Most swipe navigation also has gesture insets at the left and right, Samsung's "swipe from bottom" has
+/// none, so the height decides: up to 26 is a swipe line, a bar between that and 40 is a swipe only when the sides have gesture insets, and in
+/// any doubt it is buttons (a strip too much is better than a button under the app).
+bool swipeNavigation(MediaQueryData mq) {
+  final bottom = mq.padding.bottom > mq.viewPadding.bottom ? mq.padding.bottom : mq.viewPadding.bottom;
+  if (bottom <= 26) return true;
+  if (bottom >= 40) return false;
+  return mq.systemGestureInsets.left > 0 && mq.systemGestureInsets.right > 0;
+}
+
+/// Android draws an app under the phone's own controls. With back, home and recents buttons, every page, sheet, dialog and message ends above them
+/// (beside them when the phone is on its side), so no page has to think of it; the strip under the buttons is white, as the app's own bar.
+/// With swipe navigation there is no strip: the app goes down to the edge, the system bar is see-through, and no page is given the swipe line's
+/// inset (so a page that adds the system's inset itself cannot bring the gap back). The camera's cut-out is respected on both.
+/// While the keyboard is open, or a video fills the screen, there is no strip.
 class _ClearOfButtons extends StatelessWidget {
   const _ClearOfButtons({required this.child});
   final Widget child;
@@ -39,18 +52,24 @@ class _ClearOfButtons extends StatelessWidget {
     final mq = MediaQuery.of(context);
     // No status bar: a video fills the screen, and what is left at the sides is only the camera's cut-out.
     final sides = mq.padding.top > 0;
-    final gap = EdgeInsets.only(left: sides ? mq.padding.left : 0, right: sides ? mq.padding.right : 0, bottom: mq.padding.bottom);
+    final swipe = swipeNavigation(mq);
+    final gap = EdgeInsets.only(left: sides ? mq.padding.left : 0, right: sides ? mq.padding.right : 0, bottom: swipe ? 0 : mq.padding.bottom);
+    var inner = mq.removePadding(removeLeft: sides, removeRight: sides, removeBottom: true).copyWith(size: gap.deflateSize(mq.size));
+    if (swipe) {
+      inner = inner.copyWith(viewPadding: inner.viewPadding.copyWith(bottom: 0), systemGestureInsets: inner.systemGestureInsets.copyWith(bottom: 0));
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(systemNavigationBarIconBrightness: Brightness.dark),
+      value: swipe
+          ? const SystemUiOverlayStyle(
+              systemNavigationBarColor: Color(0x00000000),
+              systemNavigationBarDividerColor: Color(0x00000000),
+              systemNavigationBarContrastEnforced: false,
+              systemNavigationBarIconBrightness: Brightness.dark,
+            )
+          : const SystemUiOverlayStyle(systemNavigationBarIconBrightness: Brightness.dark),
       child: ColoredBox(
         color: Ex.white,
-        child: Padding(
-          padding: gap,
-          child: MediaQuery(
-            data: mq.removePadding(removeLeft: sides, removeRight: sides, removeBottom: true).copyWith(size: gap.deflateSize(mq.size)),
-            child: child,
-          ),
-        ),
+        child: Padding(padding: gap, child: MediaQuery(data: inner, child: child)),
       ),
     );
   }
