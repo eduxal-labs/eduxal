@@ -63,7 +63,7 @@ class _RecordedPageState extends State<RecordedPage> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _list ??= _load(),
     builder: (context, v) => DrillPage(
-      title: widget.subject.name,
+      title: widget.subject.name, named: true,
       subtitle: 'Recorded lessons',
       children: [
         if (v.hasError) ...[

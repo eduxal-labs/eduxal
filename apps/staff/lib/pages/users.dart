@@ -59,7 +59,6 @@ class _UsersPageState extends State<UsersPage> {
     final head = [
       PageHead(
         title: 'Users',
-        sub: 'Everyone with an Eduxal account. Staff see contact details only; learner records stay inside each school.',
         // The + belongs to People: suspensions are not added from here.
         actions: [if (session.can('users', 'invite') && !_suspensionsTab) Tip(icon: LucideIcons.userPlus, label: 'Invite', primary: true, onPressed: _invite)],
       ),

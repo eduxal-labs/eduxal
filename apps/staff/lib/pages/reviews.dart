@@ -51,7 +51,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const PageHead(title: 'Reviews', sub: 'Every lesson and question version needs three approvals from reviewers before schools get it.'),
+            const PageHead(title: 'Reviews'),
             FilterTabs<String>(
               value: tab,
               options: [

@@ -370,7 +370,7 @@ class _CheckExamPaperPageState extends State<CheckExamPaperPage> {
         final can = s.access.anywhere('exam_work', 'accept');
         final store = contentStoreFor(s.id);
         return DrillPage(
-          title: '${p.gradeName} ${p.title}',
+          title: '${p.gradeName} ${p.title}', named: true,
           subtitle: 'Check the questions · ${p.marks} marks',
           action: can ? (accepted ? 'Take the acceptance back' : 'Accept the questions') : null,
           onAction: () => _accept(context, p, accepted),

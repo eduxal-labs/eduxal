@@ -500,7 +500,7 @@ class BudgetPage extends StatelessWidget {
           }, danger: true),
         ];
         return DrillPage(
-          title: '${b['name']}',
+          title: '${b['name']}', named: true,
           subtitle: '${b['kind'] == 1 ? b['tname'] ?? 'Term' : 'Year ${b['year']}'} · ${b['dname'] ?? 'Whole school'} · ${budgetSteps[status.clamp(0, 2)]}',
           actions: tools,
           children: [

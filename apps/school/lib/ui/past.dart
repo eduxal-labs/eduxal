@@ -59,7 +59,7 @@ class _PastPageState extends State<PastPage> {
                 padding: EdgeInsets.only(left: 14),
                 child: Center(child: BackSquare()),
               ),
-              title: Text('Past school', style: Ex.heading(size: 17)),
+              title: pageName('Past school'),
             ),
             body: const Center(child: ExSpinner()),
           );

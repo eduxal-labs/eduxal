@@ -310,7 +310,7 @@ class _StudentEditPageState extends State<StudentEditPage> {
       form: _form,
       dirty: _dirty,
       child: DrillPage(
-        title: 'Edit $name0',
+        title: 'Edit $name0', named: true,
         actions: [
           Padding(
             padding: EdgeInsets.only(right: wide ? 0 : 12),

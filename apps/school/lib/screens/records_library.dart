@@ -309,7 +309,7 @@ class BookPage extends StatelessWidget {
       if (b == null) return const DrillPage(title: 'Book', children: [Note('Not on this device.', tint: Tint.muted)]);
       final copies = s.db.select('SELECT * FROM copies WHERE book = ? AND status != 4 ORDER BY code', [b['id']]);
       return DrillPage(
-        title: b['title'] as String,
+        title: b['title'] as String, named: true,
         subtitle: [if (b['author'] != null) b['author'], if (b['shelf'] != null) 'Shelf ${b['shelf']}'].join(' · '),
         actions: [
           if (s.access.anywhere('books', 'edit')) Tip(icon: Icons.edit_outlined, label: 'Edit book', onPressed: () => editBook(context, b)),

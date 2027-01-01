@@ -299,7 +299,7 @@ class _CheckPageState extends State<CheckPage> {
           final sub = d.same ? '${w.title} · ${w.streamName} · same for everyone' : (one == null ? '${w.title} · ${w.streamName} · different for each student' : '${w.title} · ${one.number.isEmpty ? '' : 'Adm ${one.number} · '}${one.entries.length} questions · ${one.marks} marks');
           final settled = _changing || !_mayAccept;
           return DrillPage(
-            title: title,
+            title: title, named: true,
             subtitle: sub,
             actions: [...tools, const SizedBox(width: 8)],
             action: settled ? null : (d.same ? 'Accept' : (one == null ? 'Accept all' : null)),

@@ -176,7 +176,7 @@ class SponsorPage extends StatelessWidget {
       builder: (context, sp) {
         if (sp == null) return const DrillPage(title: 'Sponsor', children: [Note('This sponsor is not here.')]);
         return DrillPage(
-          title: '${sp['name']}',
+          title: '${sp['name']}', named: true,
           subtitle: 'Sponsor${sp['closed'] == 1 ? ' · closed' : ''}',
           actions: [
             if (a.anywhere('sponsors', 'edit')) tipButton('Change', Icons.edit_outlined, () => openSponsorForm(context, sponsor: sp)),
@@ -279,7 +279,7 @@ class _SponsorSplitPageState extends State<SponsorSplitPage> {
     final needRef = _method == '2' || _method == '3';
     final ready = _total > 0 && _who.isNotEmpty && given == _total && (!needRef || _reference.text.trim().isNotEmpty);
     return Scaffold(
-      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('A sponsor\'s payment', style: Ex.heading(size: 17))),
+      appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: pageName('A sponsor\'s payment')),
       body: SectionPage(children: [
         const Explain('One payment from a sponsor for several students. Choose the students and how it is shared; each student gets their share as a payment of their own, with its own receipt. The shares must add up to the whole.'),
         Field(label: 'Sponsor', child: pickOf<String>(label: 'Sponsor', value: _sponsor, items: [for (final r in sponsors) (hexOf(r['id']), '${r['name']}')], onChanged: (v) => setState(() => _sponsor = v ?? _sponsor))),

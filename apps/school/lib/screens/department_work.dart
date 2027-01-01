@@ -424,7 +424,7 @@ class _MeetingPageState extends State<MeetingPage> {
 
         final wide = isWide(context);
         return DrillPage(
-          title: title,
+          title: title, named: true,
           subtitle: '${d.deptName} · ${whenOf(starts)}',
           actions: [
             if (canPrint)
@@ -701,7 +701,7 @@ class RecordPage extends StatelessWidget {
         return const DrillPage(title: 'Record', children: [SizedBox(height: 14), Note('This record is no longer on this device.', tint: Tint.muted)]);
       }
       return DrillPage(
-        title: (r['title'] as String?) ?? '',
+        title: (r['title'] as String?) ?? '', named: true,
         subtitle: '${DateFormat('d MMM y').format(DateTime.fromMillisecondsSinceEpoch((r['day'] as int?) ?? 0))} · ${r['open'] == 1 ? 'Open to staff' : 'Members only'}',
         children: [
           const SizedBox(height: 12),

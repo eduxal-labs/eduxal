@@ -217,7 +217,7 @@ class _DepartmentPageState extends State<DepartmentPage> {
           _ => null,
         };
         return DrillPage(
-          title: name,
+          title: name, named: true,
           subtitle: parent == null ? (d['description'] as String?) : 'Under ${departmentPath(s.db, parent)}',
           fab: phoneAdd(context, add),
           actions: [

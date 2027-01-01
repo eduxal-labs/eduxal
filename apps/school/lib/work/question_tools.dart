@@ -209,7 +209,7 @@ class VersionView extends StatelessWidget {
     final s = School.of(context);
     final store = contentStoreFor(s.id);
     return DrillPage(
-      title: title,
+      title: title, named: true,
       subtitle: 'Read only',
       action: makeCurrent ? 'Make this the version in use' : null,
       onAction: makeCurrent ? () => _restore(context, s) : null,

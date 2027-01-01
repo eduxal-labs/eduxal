@@ -278,7 +278,7 @@ class _BlendMarksPageState extends State<BlendMarksPage> {
         final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
         final nameW = 132.0 * scale.clamp(1.0, 1.6), cellW = 108.0 * scale.clamp(1.0, 1.6), rowH = 52.0 * (scale > 1.3 ? 1.5 : 1.0);
         return DrillPage(
-          title: (e['name'] as String?) ?? 'Marks',
+          title: (e['name'] as String?) ?? 'Marks', named: true,
           subtitle: 'Marks by class',
           actions: [if (canType) Tip(icon: LucideIcons.clipboardPaste, label: 'Paste', hint: 'Paste or import marks', onPressed: () => go(context, BlendImportPage(exam: widget.exam)))],
           children: [

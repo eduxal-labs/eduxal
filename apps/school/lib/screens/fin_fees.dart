@@ -212,7 +212,7 @@ class ClassFeesPage extends StatelessWidget {
     final s = School.of(context);
     final cl = s.db.first('SELECT g.name AS g, s.name AS c FROM streams s JOIN grades g ON g.id = s.grade WHERE s.id = ?', [bytesOf(stream)]);
     final title = cl == null ? 'Class' : '${cl['g']} ${cl['c']}';
-    return DrillPage(title: title, subtitle: 'Fees', children: [StatementsOfClass(stream: stream, name: title)]);
+    return DrillPage(title: title, named: true, subtitle: 'Fees', children: [StatementsOfClass(stream: stream, name: title)]);
   }
 }
 
@@ -329,7 +329,7 @@ class StatementPage extends StatelessWidget {
     final s = School.of(context);
     final st = s.db.first('SELECT name, number FROM students WHERE id = ?', [bytesOf(student)]);
     return DrillPage(
-      title: '${st?['name'] ?? 'Student'}',
+      title: '${st?['name'] ?? 'Student'}', named: true,
       subtitle: 'Fee statement',
       children: [
         BooksView(

@@ -143,7 +143,7 @@ class _ReceiptPageState extends State<ReceiptPage> {
         final copy = log.any((l) => const [0, 1, 2].contains(l['kind']));
         final canSend = s.access.anywhere('payments', 'printed');
         return Scaffold(
-          appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: Text('Receipt', style: Ex.heading(size: 17))),
+          appBar: AppBar(leadingWidth: 68, leading: const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())), title: pageName('Receipt')),
           body: SectionPage(children: [
             // The paper, as it will print.
             Container(

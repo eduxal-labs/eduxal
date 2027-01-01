@@ -46,7 +46,7 @@ class SettingsTab extends StatelessWidget {
     final wide = isWide(context);
     return SectionPage(
       children: [
-        const Heading('Settings', quiet: true),
+        const Heading('Settings'),
         BoardingSwitch(top: wide ? 18 : 12),
         if (canSetFinanceSettings(s.access)) const FinanceSettingsTab(),
         if (mayChangeIdCard(s))

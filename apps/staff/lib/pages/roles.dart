@@ -143,7 +143,6 @@ class _RolesPageState extends State<RolesPage> {
           children: [
             PageHead(
               title: 'Roles',
-              sub: 'A role is a set of permissions. Holding it on a place (the platform, a curriculum node or a department) covers everything under it.',
               actions: [if (session.canAny('roles', 'create')) Tip(icon: LucideIcons.shieldPlus, label: 'New', primary: true, onPressed: _create)],
             ),
             if (_canRoles)

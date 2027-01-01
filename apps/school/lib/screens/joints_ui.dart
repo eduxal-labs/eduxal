@@ -175,7 +175,7 @@ class JointPage extends StatelessWidget {
           );
         }
         return DrillPage(
-          title: j.name,
+          title: j.name, named: true,
           subtitle: 'Joint subject · ${_lessons(j.weekly, j.doubles)}',
           actions: [
             if (may)

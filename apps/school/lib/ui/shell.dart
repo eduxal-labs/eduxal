@@ -993,7 +993,7 @@ class _DestPageState extends State<DestPage> {
           titleSpacing: 4,
           leadingWidth: 62,
           leading: const Center(child: BackSquare(size: 40)),
-          title: Text(destLabel(widget.dest), style: Ex.heading(size: 17)),
+          title: Semantics(header: true, label: destLabel(widget.dest), child: const SizedBox.shrink()),
           actions: [
             slot,
             IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),

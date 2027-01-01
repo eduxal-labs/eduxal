@@ -143,7 +143,6 @@ class _JobsPageState extends State<JobsPage> {
     final list = <Widget>[
       const PageHead(
         title: 'AI runs',
-        sub: 'Lesson checks, question checks and marking trials on Gemini (gemini-decision-2). Only input tokens are billed, at \$0.10 per million.',
       ),
       // Totals live on Home (Geek, Dec 21: stats belong on the home page, list pages show content).
       // Filters behind the filter icon, on the tabs' line (no always-on dropdowns, no line holding only an icon).

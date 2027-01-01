@@ -410,7 +410,7 @@ class _StreamPageState extends State<StreamPage> {
           appBar: AppBar(
             leadingWidth: 68,
             leading: Navigator.of(context).canPop() ? const Padding(padding: EdgeInsets.only(left: 14), child: Center(child: BackSquare())) : null,
-            title: Text('Class', style: Ex.heading(size: 17)),
+            title: pageName('Class'),
           ),
           body: content,
         );

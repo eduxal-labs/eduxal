@@ -204,7 +204,7 @@ class _TicketsPageState extends State<TicketsPage> {
   List<Widget> _head(BuildContext context) {
     final depts = _departments;
     return [
-      const PageHead(title: 'Tickets', sub: 'Questions and problems users send from the app. Billing goes to Finance, everything else to Support.'),
+      const PageHead(title: 'Tickets'),
       FilterTabs<String>(
         value: _tab,
         options: [for (final t in _tabs) (t, _tabLabel[t]!, _tabCount(t))],

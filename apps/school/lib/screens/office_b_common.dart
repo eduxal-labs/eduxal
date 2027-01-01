@@ -201,7 +201,7 @@ class _PushedFrame extends StatelessWidget {
           titleSpacing: 4,
           leadingWidth: 62,
           leading: const Center(child: BackSquare(size: 40)),
-          title: Text(title, style: Ex.heading(size: 17)),
+          title: pageName(title),
           actions: [
             slot,
             if (ctx != null) IconButton(tooltip: 'Search', onPressed: () => openSearch(context, ctx), icon: const Icon(Icons.search)),

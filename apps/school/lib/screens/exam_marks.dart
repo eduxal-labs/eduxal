@@ -607,7 +607,7 @@ class _PaperMarksPageState extends State<PaperMarksPage> {
     }
     final s = School.of(context);
     return DrillPage(
-      title: '${p['exam']} · ${p['subject'] ?? 'Paper'}',
+      title: '${p['exam']} · ${p['subject'] ?? 'Paper'}', named: true,
       subtitle: '${streamName(s.db, widget.stream)} · out of ${p['marks']}',
       action: 'Save',
       onAction: _save,

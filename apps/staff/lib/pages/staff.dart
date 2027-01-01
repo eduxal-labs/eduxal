@@ -117,7 +117,6 @@ class _StaffPageState extends State<StaffPage> {
             children: [
               PageHead(
                 title: 'Staff',
-                sub: all == null ? 'Loading…' : '${n(current!)} people work at Eduxal',
                 actions: [if (session.canAny('employments', 'hire')) Tip(icon: LucideIcons.userPlus, label: 'Add', primary: true, onPressed: _hire)],
               ),
               if (deps.isEmpty) tabs,

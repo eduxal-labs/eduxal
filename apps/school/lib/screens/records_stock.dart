@@ -299,7 +299,7 @@ class ItemPage extends StatelessWidget {
       final unit = i['unit'] as String;
       final can = s.access;
       return DrillPage(
-        title: i['name'] as String,
+        title: i['name'] as String, named: true,
         subtitle: '${i['store_name']} · ${qtyText(i['balance'] as int, unit)}',
         make: Make('restocks', context: {'store': hexOf(i['store'])}),
         children: [

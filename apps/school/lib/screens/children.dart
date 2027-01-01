@@ -65,7 +65,7 @@ class ChildrenScreen extends StatelessWidget {
       builder: (context, v) {
         final (kids, view) = v;
         final s = School.of(context);
-        if (view == null) return const SectionPage(children: [Heading('Children', quiet: true, subtitle: 'No children are linked to you at this school.')]);
+        if (view == null) return const SectionPage(children: [Heading('Children', subtitle: 'No children are linked to you at this school.')]);
         final wide = isWide(context);
         final k = view.kid;
         final parts = view.parts(context, s);

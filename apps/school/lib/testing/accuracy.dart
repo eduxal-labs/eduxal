@@ -11,7 +11,7 @@ import '../api.dart';
 import '../content/paper_pdf.dart';
 import '../content/store.dart';
 import '../data/ids.dart';
-import '../ui/kit.dart' show CardList, Item;
+import '../ui/kit.dart' show CardList, Item, pageName;
 import '../ui/scope.dart';
 import 'test_school.dart';
 
@@ -56,7 +56,7 @@ class _AnswerSetsPageState extends State<AnswerSetsPage> {
   Widget build(BuildContext context) {
     void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return Scaffold(
-      appBar: AppBar(title: const Text('Accuracy')),
+      appBar: AppBar(title: pageName('Accuracy')),
       body: sets == null
           ? Center(child: Text(error ?? 'Loading', key: const Key('loading')))
           : sets!.isEmpty
@@ -134,7 +134,7 @@ class _FillPapersPageState extends State<FillPapersPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Fill in papers')),
+        appBar: AppBar(title: pageName('Fill in papers')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('Each student’s own paper, with their answers written by hand, is handed in like a scan and marked the usual way.'),
           Wrap(spacing: 8, children: [
@@ -248,7 +248,7 @@ class _AccuracyPageState extends State<AccuracyPage> {
   Widget build(BuildContext context) {
     final t = data?['totals'] as Json?, qs = ((data?['questions'] as List?) ?? const []).cast<Json>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Accuracy'), actions: [
+      appBar: AppBar(title: pageName('Accuracy'), actions: [
         TextButton(key: const Key('csv'), onPressed: () => widget.call('GET', 'sets/${widget.set}/accuracy.csv'), child: const Text('CSV')),
       ]),
       body: data == null
