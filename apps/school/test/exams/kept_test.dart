@@ -98,7 +98,7 @@ void main() {
     insertRow(s.db, 'results', {'student': who['Blue']![0], 'item': eid(910), 'kind': 2, 'score': 85, 'marker': 1, 'status': 1, 'updated': 0});
     s.db.touch({'results'});
     await pumpPage(t, s, ExamSetupPage(exam: exam), size: const Size(390, 2600));
-    expect(find.text('Edit the exam'), findsOneWidget);
+    expect(pageNamed('Edit the exam'), findsOneWidget);
     // an exam with papers of one grade opens on that grade
     await t.enterText(field('Mathematics out of'), '70');
     await t.pump();

@@ -19,12 +19,12 @@ Future<void> _calm(WidgetTester t) async {
 }
 
 Future<void> _toExams(WidgetTester t) async {
-  // on a wide screen the menu has Exams under Academics; on a phone it is Academics, the term, then its Exams
+  // on a wide screen the menu has Exams under Academics; on a phone it is Academics, the term (Term I, in its year), then its Exams
   if (find.text('Exams').evaluate().isEmpty) {
     await t.tap(find.text('Academics').first);
     await _calm(t);
     if (find.text('Exams').evaluate().isEmpty) {
-      await t.tap(find.text('Term 1').first);
+      await t.tap(find.text('Term I').first);
       await _calm(t);
     }
   }

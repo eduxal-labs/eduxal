@@ -128,16 +128,17 @@ class _LoaderState extends State<_Loader> {
     final klass = widget.only && widget.stream != null ? c.ds.cls(widget.stream!) : null;
     final subtitle = grade == null ? null : (klass == null ? grade.name : '${grade.name} · ${klass.name}');
     if (exam == null || grade == null) {
-      return DrillPage(title: title, subtitle: subtitle, children: const [Note('This exam or grade is no longer here.', tint: Tint.muted)]);
+      return DrillPage(title: title, named: true, subtitle: subtitle, children: const [Note('This exam or grade is no longer here.', tint: Tint.muted)]);
     }
     if (!c.reach.staff) {
-      return DrillPage(title: title, subtitle: subtitle, children: const [Note('The results of a whole class are for the staff who teach it. Families see the report card of their child.', tint: Tint.muted)]);
+      return DrillPage(title: title, named: true, subtitle: subtitle, children: const [Note('The results of a whole class are for the staff who teach it. Families see the report card of their child.', tint: Tint.muted)]);
     }
     final g = c.lens.grade(widget.exam, widget.grade);
     final tabs = _tabs(c);
     if (g == null || tabs.isEmpty) {
       return DrillPage(
         title: title,
+        named: true,
         subtitle: subtitle,
         children: [Note(tabs.isEmpty && g != null ? 'You may not see the results of this grade.' : 'This grade does not take part in this exam.', tint: Tint.muted)],
       );
@@ -149,6 +150,7 @@ class _LoaderState extends State<_Loader> {
     final job = _Job(c, g, exam, at, _choices.putIfAbsent(at, _Choice.new));
     return DrillPage(
       title: title,
+      named: true,
       subtitle: subtitle,
       actions: [
         if (job.ready) Tip(icon: LucideIcons.printer, label: 'Print or save as PDF', onPressed: () => job.print(context)),

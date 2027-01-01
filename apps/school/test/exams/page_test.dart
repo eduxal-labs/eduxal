@@ -16,6 +16,7 @@ import 'package:eduxal_school/ui/scope.dart' show SchoolCtx;
 import 'package:flutter/widgets.dart' show EditableText, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/page_name.dart';
 import '../support/grants.dart';
 import '../support/harness.dart';
 import 'exam_school.dart';
@@ -54,7 +55,7 @@ void main() {
     await t.tap(find.text('Edit').first);
     await t.pumpAndSettle();
     expect(find.byType(ExamSetupPage), findsOneWidget);
-    expect(find.text('Edit the exam'), findsOneWidget);
+    expect(pageNamed('Edit the exam'), findsOneWidget);
     await t.pump(const Duration(seconds: 8));
   });
 
