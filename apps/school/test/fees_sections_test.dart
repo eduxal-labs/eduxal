@@ -15,7 +15,6 @@ import 'package:eduxal_school/screens/office_b_fees.dart';
 import 'package:eduxal_school/screens/office_fees.dart';
 import 'package:eduxal_school/screens/office_people.dart' show rolesOf, teachesOf;
 import 'package:eduxal_school/screens/records_library.dart';
-import 'package:eduxal_school/screens/admin_tab.dart';
 import 'package:eduxal_school/settings/settings_place.dart';
 import 'package:eduxal_school/screens/people_tabs.dart';
 import 'package:eduxal_school/screens/places.dart';

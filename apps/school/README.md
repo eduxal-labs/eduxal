@@ -47,8 +47,20 @@ with the rows it asks of work worked out at once (`raiseLocal`), then sent. Work
 when a school is left or reset, and when the person may no longer see the work or its scheme. Tests: `corrections_test`, `question_editor_test`, `papers_kept_test`;
 `SHOTS=/some/folder flutter test test/questions_shots_test.dart` writes pictures and PDFs (not kept in the repository).
 
+## Settings, the sidebar and invites
+- **Settings** (`lib/settings/`) is one place for what is the school's own: School (name, type, teaching days, time zone), Academics (lessons a day, Subjects of each grade, and the entries of `academic_settings.dart`), Finance
+  (the rules, accounts, limits, numbers and payments that Finance held), Online, ID cards, Records (boarding, library limits) and, for the owner of a Test school, what Generate made. `settings_parts.dart` says who sees which part
+  (nobody sees a part, or a button, they may not use); on a phone the parts are tabs on top, on a wide screen rows under Settings in the sidebar. Old keys (`admin.settings`, `finance.settings`, `academics.subjects`) lead here (`places.dart`
+  `resolveKey`); search finds the parts (`settingsPages`). A person's own settings (account, app lock, language, notifications) stay in the account page.
+- **Subjects** (Settings > Academics): the grades (`subjects_grades.dart`), then a grade's subjects (`screens/subjects.dart`) from the curriculum, the school's own and joint ones, each marked; a subject of the school can be added to several grades at once.
+- **Sidebar**: folds to icons (button in the top bar, Ctrl+B); names are tooltips, a group opens a small menu beside its icon, the numbers waiting stay on the icons (`ui/nav_rail.dart`), remembered per person on the device.
+- **Invites** are the third tab of People > Staff (`screens/staff_invites.dart`). The Home item about them opens that tab. **Snooze** (`data/snooze.dart`, `ui/snooze_button.dart`): reminders that only remind (invites not accepted, a
+  timetable draft, a term to make, fee structures to publish) can sleep for 24 hours for this person on this device; they wake by themselves and come back only if there is still something to say, and a newer invite does not wake them early.
+  Reminders that need a decision never have the button.
+Tests: `settings_place_test`, `snooze_invites_test`, `sidebar_fold_test`; `SHOTS=/some/folder flutter test test/settings_shots_test.dart` writes pictures (not kept in the repository).
+
 ## Pay and Finance
-Finance has Overview, Fees, Expenses, Requests and Salaries. Salaries has Staff (everyone paid, and their pay), Runs and Advances; Requests lists each department's requests still going.
+Finance has Overview, Fees, Expenses, Requests and Salaries (its rules are under Settings > Finance). Salaries has Staff (everyone paid, and their pay), Runs and Advances; Requests lists each department's requests still going.
 Every staff member and teacher has their own **Pay** page (payslips, advances) whatever else they may do. A refusal by the school is said at once where the person is
 (`SchoolSync.onRefused`), as well as listed on Home. Widget tests: `test/salaries_test.dart` (set `SHOTS=/some/folder` to write pictures of each page at phone and wide size in the app's fonts; they are not kept in the repository).
 

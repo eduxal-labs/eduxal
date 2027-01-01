@@ -6,6 +6,8 @@ import '../screens/subjects.dart' show mayManageSubjects;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'academic_settings.dart';
+import 'lesson_limits.dart';
+import 'settings_page.dart';
 import 'subjects_grades.dart';
 
 class AcademicsPart extends StatefulWidget {
@@ -34,10 +36,12 @@ class _AcademicsPartState extends State<AcademicsPart> {
   @override
   Widget build(BuildContext context) {
     final entries = academicSettings(context);
-    final subjects = mayManageSubjects(School.of(context).access);
-    return SectionPage(
+    final a = School.of(context).access;
+    final subjects = mayManageSubjects(a) || a.anywhere('settings', 'caps');
+    return SettingsPage(
       children: [
         ...entries,
+        const LessonLimits(),
         const SubjectsEntry(),
         if (entries.isEmpty && !subjects) const Note('Nothing in Academics is yours to change yet.', tint: Tint.muted),
       ],

@@ -50,9 +50,6 @@ int invitesWaiting(Db db) => db.count('SELECT count(*) FROM memberships m WHERE 
 
 const invitesTables = {'users', 'memberships', 'staff', 'guardians', 'changes'};
 
-/// May this person see the invites: those who keep the staff.
-bool mayOpenInvites(SchoolCtx s) => s.access.officeAreas.any((x) => x.key == 'people');
-
 /// The Invites tab. [onAdd] opens the form that invites someone (the same button as the other two tabs).
 class InvitesTab extends StatelessWidget {
   const InvitesTab({super.key, this.onAdd});

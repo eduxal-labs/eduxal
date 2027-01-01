@@ -1,6 +1,5 @@
 // The sidebar of a wide screen folded to icons: a clear button and Ctrl+B, the names as tooltips, a group opens a small menu beside its icon,
 // the numbers stay on the icons, the account tile is the picture, the choice is remembered on the device, and the page uses the room.
-import 'package:eduxal_school/screens/people_tabs.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/nav_rail.dart';
 import 'package:flutter/services.dart';

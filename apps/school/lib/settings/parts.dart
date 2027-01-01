@@ -14,12 +14,13 @@ import '../screens/records_settings.dart' show BoardingSwitch;
 import '../testing/generated_page.dart';
 import '../ui/kit.dart';
 import '../ui/scope.dart';
+import 'settings_page.dart';
 
 /// Settings > Online: how online classes are made.
 class OnlinePart extends StatelessWidget {
   const OnlinePart({super.key});
   @override
-  Widget build(BuildContext context) => const SectionPage(children: [OnlineRules()]);
+  Widget build(BuildContext context) => const SettingsPage(children: [OnlineRules()]);
 }
 
 /// Settings > ID cards: the design, colours and contact of the card every student gets.
@@ -34,7 +35,7 @@ class IdCardsPart extends StatelessWidget {
         final v = readIdSetting(db, s.name);
         return (design: v.design, contact: v.contact);
       },
-      builder: (context, v) => SectionPage(
+      builder: (context, v) => SettingsPage(
         children: [
           Group(
             title: 'Student ID',
@@ -64,7 +65,7 @@ class RecordsPart extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     final may = s.access.anywhere('keeping', 'library');
-    return SectionPage(
+    return SettingsPage(
       children: [
         const BoardingSwitch(top: 0, title: 'Boarding'),
         if (may || s.access.anywhere('keeping', 'view'))
@@ -89,7 +90,7 @@ class RecordsPart extends StatelessWidget {
 class TestPart extends StatelessWidget {
   const TestPart({super.key});
   @override
-  Widget build(BuildContext context) => SectionPage(
+  Widget build(BuildContext context) => SettingsPage(
     children: [
       Group(
         title: 'Test school',

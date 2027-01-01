@@ -974,7 +974,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final loads = _allLoads(d);
     final rules = limits!;
     final ids = d.teachers.keys.toList()..sort((a, b) => d.teachers[a]!.compareTo(d.teachers[b]!));
+    // the daily limits are the school's setting: read here, changed in Settings
     final canCaps = s.access.anywhere('settings', 'caps');
+    void toSettings() => s.openSection('settings.academics');
     return [
       Group(
         title: 'Daily limits',
@@ -983,25 +985,15 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             icon: Icons.person_outline,
             title: 'Most a teacher a day',
             meta: d.load == 0 ? 'No limit' : plural(d.load, 'lesson'),
-            trailing: canCaps
-                ? _Count(
-                    value: d.load,
-                    max: 20,
-                    onChanged: (v) => _setCaps(d, load: v),
-                  )
-                : null,
+            chevron: canCaps,
+            onTap: canCaps ? toSettings : null,
           ),
           Item(
             icon: Icons.groups_outlined,
             title: 'Most a class a day',
             meta: d.lessons == 0 ? 'No limit' : plural(d.lessons, 'lesson'),
-            trailing: canCaps
-                ? _Count(
-                    value: d.lessons,
-                    max: 20,
-                    onChanged: (v) => _setCaps(d, lessons: v),
-                  )
-                : null,
+            chevron: canCaps,
+            onTap: canCaps ? toSettings : null,
           ),
         ],
       ),
@@ -1056,24 +1048,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         ],
       ),
     ];
-  }
-
-  /// Daily limits (settings.caps): both are sent every time; 0 = no limit.
-  void _setCaps(_Data d, {int? load, int? lessons}) {
-    final l = load ?? d.load, n = lessons ?? d.lessons;
-    s.sync.act(
-      'settings',
-      'caps',
-      SettingsCaps(load: Int64(l), lessons: Int64(n)),
-      what: 'Daily limits: ${l == 0 ? 'no limit' : l} a teacher, ${n == 0 ? 'no limit' : n} a class',
-      local: (x) => x.put('settings', {
-        'id': bytesOf(s.id),
-        'days': d.days,
-        'load': l == 0 ? null : l,
-        'lessons': n == 0 ? null : n,
-        'updated': DateTime.now().millisecondsSinceEpoch,
-      }),
-    );
   }
 
   void _removeRule(Limit l) {

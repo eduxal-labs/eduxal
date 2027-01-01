@@ -12,6 +12,7 @@ import '../session.dart';
 import '../ui/kit.dart';
 import '../ui/logo.dart';
 import '../ui/scope.dart';
+import 'settings_page.dart';
 
 class SchoolPart extends StatelessWidget {
   const SchoolPart({super.key});
@@ -22,14 +23,15 @@ class SchoolPart extends StatelessWidget {
     final a = s.access;
     final info = _info(s.id);
     final country = _countries[info?['country'] as String?] ?? (info?['country'] as String?);
-    final kind = info == null ? null : schoolKindName(schoolKind(s.id, s.sync.ready));
+    final kindNumber = info == null ? null : schoolKind(s.id, s.sync.ready);
+    final kind = kindNumber == null ? null : schoolKindName(kindNumber);
     return SchoolWatch<({int days, String? zone})>(
       tables: const {'settings'},
       query: (db, s) => (days: readDays(db), zone: financeSettings(db).zone),
       builder: (context, d) {
         final canDays = a.anywhere('settings', 'days'), canZone = a.owner || a.anywhere('settings', 'zone');
         final zoneName = d.zone == null ? "From the school's country" : (africanZones.where((z) => z.$1 == d.zone).map((z) => z.$2).firstOrNull ?? d.zone!);
-        return SectionPage(
+        return SettingsPage(
           children: [
             Group(
               title: 'The school',

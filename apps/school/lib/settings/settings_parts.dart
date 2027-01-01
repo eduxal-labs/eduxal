@@ -31,7 +31,7 @@ const partTest = SettingsPart('test', 'Test school', LucideIcons.wandSparkles, '
 
 /// The days, the time zone and boarding: the school's own facts.
 bool maySeeSchoolPart(Access a) => a.owner || a.anywhere('settings', 'days') || a.anywhere('settings', 'zone') || a.anywhere('keeping', 'boarding');
-bool maySeeAcademicsPart(Access a) => mayManageSubjects(a) || a.anywhere('terms', 'create') || a.anywhere('settings', 'days');
+bool maySeeAcademicsPart(Access a) => mayManageSubjects(a) || a.anywhere('terms', 'create') || a.anywhere('settings', 'days') || a.anywhere('settings', 'caps');
 bool maySeeFinancePart(Access a) => canSetFinanceSettings(a) || a.anywhere('mapping', 'list') || a.anywhere('counters', 'list') || a.anywhere('finrules', 'view') || a.anywhere('categories', 'add') || a.anywhere('fin_limits', 'list');
 bool maySeeOnlinePart(Access a) => a.online && a.anywhere('settings', 'online');
 bool maySeeIdCardsPart(Access a) => a.owner || a.anywhere('idcard', 'set');

@@ -15,7 +15,6 @@ import 'package:eduxal_school/settings/settings_place.dart';
 import 'package:eduxal_school/settings/subjects_grades.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/search.dart';
-import 'package:eduxal_school/ui/shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -254,6 +253,32 @@ void main() {
       expect([for (final p in settingsPartsFor(_ctx(t).access)) p.key], contains('online'));
     });
 
+    shellTest('Academics: the most lessons a teacher and a class have a day are set here, with steppers of 44', (t) async {
+      final s = _school(_owner);
+      await pumpShell(t, s.id, size: _w1280);
+      _ctx(t).openSection('settings.academics');
+      await _settle(t);
+      expect(find.text('Most a teacher has'), findsOneWidget);
+      expect(find.text('No limit'), findsNWidgets(2));
+      await t.tap(find.descendant(of: find.byKey(const Key('stepper-teacher')), matching: find.byTooltip('One more')));
+      await _settle(t);
+      await t.tap(find.descendant(of: find.byKey(const Key('stepper-teacher')), matching: find.byTooltip('One more')));
+      await _settle(t);
+      expect(find.text('2 lessons'), findsOneWidget);
+      expect(s.db.value('SELECT load FROM settings LIMIT 1'), 2);
+      final sent = s.db.select('SELECT "values" FROM changes WHERE status = 0 ORDER BY created DESC');
+      expect(sent.first['values'], contains('Daily limits: 2 a teacher, no limit a class'));
+      for (final b in find.byType(IconButton).evaluate()) {
+        final r = t.getSize(find.byWidget(b.widget));
+        if ((b.widget as IconButton).tooltip?.startsWith('One') ?? false) expect(r.shortestSide, greaterThanOrEqualTo(40), reason: 'a target to press');
+      }
+      await t.tap(find.descendant(of: find.byKey(const Key('stepper-class')), matching: find.byTooltip('One more')));
+      await _settle(t);
+      expect(s.db.value('SELECT lessons FROM settings LIMIT 1'), 1);
+      expect(s.db.value('SELECT load FROM settings LIMIT 1'), 2, reason: 'one limit does not clear the other');
+      expect(t.takeException(), isNull);
+    });
+
     shellTest('Academics lists what the academics part gives, then Subjects', (t) async {
       final s = _school(_owner);
       await pumpShell(t, s.id, size: _w1280);
@@ -272,6 +297,7 @@ void main() {
         _ctx(t).openSection('settings.academics');
         await _settle(t);
         await t.ensureVisible(find.byKey(const Key('settings-subjects')));
+        await t.pump(const Duration(milliseconds: 300));
         await t.tap(find.byKey(const Key('settings-subjects')));
         await _settle(t);
         expect(find.byType(SubjectsGradesPage), findsOneWidget);

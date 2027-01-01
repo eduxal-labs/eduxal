@@ -1,13 +1,11 @@
 // "Remind me tomorrow" on Home and on the Invites tab, and the Invites tab of People > Staff: the reminder sleeps for a day on this device
 // for this person, wakes by itself, does not wake early for a new invite, and comes back only while invites are still waiting. Reminders that
 // need a decision never sleep. A clock is given where the clock matters.
-import 'package:eduxal_school/data/access.dart' show Access;
 import 'package:eduxal_school/data/snooze.dart';
 import 'package:eduxal_school/screens/people_tabs.dart';
 import 'package:eduxal_school/screens/staff_invites.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/ui/scope.dart';
-import 'package:eduxal_school/ui/snooze_button.dart';
 import 'package:eduxal_school/ui/today_items.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
