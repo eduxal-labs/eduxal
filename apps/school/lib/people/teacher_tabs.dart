@@ -149,10 +149,10 @@ class PersonWork extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = School.of(context);
     return SchoolWatch<TeacherWork>(
-      tables: const {'allocations', 'assessments', 'homeworks', 'results', 'placements', 'streams', 'subjects', 'papers', 'exams', 'coverage', 'topics', 'grades', 'sheets'},
+      tables: const {'allocations', 'assessments', 'homeworks', 'results', 'placements', 'streams', 'subjects', 'papers', 'exams', 'coverage', 'topics', 'grades', 'sheets', 'meetings'},
       query: (db, s) => readTeacherWork(db, user),
       builder: (context, w) {
-        if (w.topics.isEmpty && w.work.isEmpty && w.papers.isEmpty) return const PersonEmpty('No work set and no exam marks to give.');
+        if (w.topics.isEmpty && w.work.isEmpty && w.papers.isEmpty && w.lessons == 0) return const PersonEmpty('No work set and no exam marks to give.');
         final owing = [for (final x in w.work) if (x.owed > 0) x];
         final rest = [for (final x in w.work) if (x.owed == 0) x];
         return Column(
@@ -189,6 +189,13 @@ class PersonWork extends StatelessWidget {
                 count: rest.length,
                 top: w.papers.isEmpty && owing.isEmpty ? 6 : 18,
                 children: [for (final x in rest.take(12)) _workItem(context, s, x)],
+              ),
+            if (w.lessons > 0)
+              Group(
+                title: 'Lessons taught',
+                count: w.lessons,
+                top: 18,
+                children: [for (final l in w.lastLessons) Item(icon: LucideIcons.video, title: l.stream, meta: date(l.at))],
               ),
             if (w.topics.any((t) => t.total > 0))
               Group(
@@ -242,10 +249,14 @@ class TeacherTopics {
 }
 
 class TeacherWork {
-  TeacherWork(this.work, this.papers, this.topics);
+  TeacherWork(this.work, this.papers, this.topics, {this.lessons = 0, this.lastLessons = const []});
   final List<TeacherPiece> work;
   final List<TeacherPaper> papers;
   final List<TeacherTopics> topics;
+
+  /// Live lessons they have taught (an online school), and the latest few: class and when.
+  final int lessons;
+  final List<({String stream, int at})> lastLessons;
 }
 
 /// The work of a teacher's classes from the rows on this device: work set (not drafts) with how many students have a mark; exam papers
@@ -288,7 +299,11 @@ TeacherWork readTeacherWork(Db db, String user) {
   )) {
     topics.add(TeacherTopics(r['subject'] as String, streamName(db, hexOf(r['stream'])), r['covered'] as int, r['total'] as int));
   }
-  return TeacherWork(work, papers, topics);
+  final held = db.hasTable('meetings') ? db.count('SELECT count(*) FROM meetings WHERE teacher = ? AND ended IS NOT NULL', [id]) : 0;
+  final last = held == 0
+      ? const <({String stream, int at})>[]
+      : [for (final r in db.select('SELECT stream, starts FROM meetings WHERE teacher = ? AND ended IS NOT NULL ORDER BY starts DESC LIMIT 5', [id])) (stream: streamName(db, hexOf(r['stream'])), at: r['starts'] as int)];
+  return TeacherWork(work, papers, topics, lessons: held, lastLessons: last);
 }
 
 // ---------- Departments and specialties ----------

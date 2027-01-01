@@ -1,6 +1,7 @@
 // The tabs of a person's page: which tabs a teacher, other staff, a guardian and somebody who is several have, and which of them a viewer may
 // see; and what each tab holds (classes, work and marks to give, departments, attendance and leave, pay, documents, roles and access, children,
 // fees, notices).
+import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/people/family_tabs.dart';
 import 'package:eduxal_school/people/person_facts.dart';
 import 'package:eduxal_school/people/staff_tabs.dart';
@@ -119,6 +120,18 @@ void main() {
       expect(find.text('STILL TO MARK'), findsOneWidget, reason: 'the homework has no marks');
       await show(t, s, PersonWork(user: bursar));
       expect(find.text('No work set and no exam marks to give.'), findsOneWidget);
+    });
+
+    testWidgets('Work: the live lessons an online teacher has taught', (t) async {
+      final s = await peopleSchool(kidsInClass: 2);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (var i = 0; i < 7; i++) {
+        put(s.sync.db, 'meetings', {'id': pid(300 + i), 'stream': pid(20), 'teacher': bytesOf(teacher), 'kind': 0, 'starts': now - (i + 1) * dayMs, 'ends': now - (i + 1) * dayMs + 3600000, 'status': 2, 'began': now - (i + 1) * dayMs, 'ended': i < 6 ? now - (i + 1) * dayMs + 3000000 : null, 'created': now, 'updated': now});
+      }
+      s.db.touch({'meetings'});
+      await show(t, s, PersonWork(user: teacher));
+      expect(find.text('LESSONS TAUGHT'), findsOneWidget);
+      expect(find.text('6'), findsWidgets, reason: 'six were held, the seventh has not ended');
     });
 
     testWidgets('Departments and specialties', (t) async {

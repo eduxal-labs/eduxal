@@ -417,7 +417,7 @@ List<Widget> payChildren(BuildContext context, SchoolCtx s, PayData d, List<int>
             onTap: () => go(context, PayslipPage(run: p['run'] as List<int>, user: user, name: name)),
           ),
       ]),
-    const Note('Eduxal records what was paid. It does not send money, and it works out no tax: allowances and deductions are what the school entered.'),
+    const Padding(padding: EdgeInsets.only(top: 14), child: Note('Eduxal records what was paid. It does not send money, and it works out no tax: allowances and deductions are what the school entered.')),
   ];
 }
 
