@@ -24,11 +24,13 @@ void main() {
       "'Money'",
     ];
     final found = <String>[];
+    // "Roles and access" was a place in the old menu; it is also, as the owner named it, a tab of one person's page and nowhere else
+    const tabName = {'lib/people/person_facts.dart': 'Roles and access'};
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart') && !f.path.contains('/proto/'))) {
       // what a person reads is in the code, not in the comments
       final text = [for (final line in f.readAsLinesSync()) if (!line.trimLeft().startsWith('//')) line].join('\n');
       for (final b in banned) {
-        if (text.contains(b)) found.add('${f.path}: $b');
+        if (text.contains(b) && tabName[f.path] != b) found.add('${f.path}: $b');
       }
     }
     expect(found, isEmpty);

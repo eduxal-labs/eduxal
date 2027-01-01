@@ -3,7 +3,6 @@
 import 'package:eduxal_core/eduxal_core.dart' show Tip;
 import 'package:eduxal_school/people/person_facts.dart';
 import 'package:eduxal_school/screens/office_a_people.dart' show PersonPage, personTabMemory;
-import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,17 +10,8 @@ import 'support/harness.dart' show pumpPage;
 import 'support/people_school.dart';
 import 'support/shell_kit.dart' show startShellTests;
 
-Finder tab(String name) {
-  final icons = find.byKey(const Key('person-tabs-icons'));
-  return icons.evaluate().isNotEmpty ? find.descendant(of: icons, matching: find.byTooltip(name)) : find.descendant(of: find.byType(Segments<String>), matching: find.text(name));
-}
-
-Future<void> open(WidgetTester t, String name) async {
-  await t.ensureVisible(tab(name));
-  await t.pumpAndSettle();
-  await t.tap(tab(name));
-  await t.pumpAndSettle();
-}
+Finder tab(String name) => personTab(name);
+Future<void> open(WidgetTester t, String name) => openPersonTab(t, name);
 
 void main() {
   setUp(personTabMemory.clear);

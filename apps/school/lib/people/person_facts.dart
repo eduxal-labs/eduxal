@@ -10,13 +10,14 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../data/access.dart' show Scope;
 import '../data/db.dart';
 import '../data/ids.dart';
+import '../screens/classes_data.dart' show streamName;
 import '../ui/scope.dart';
 
 /// What a person is in this school.
 enum PersonRole { teacher, staff, guardian }
 
 class PersonFacts {
-  PersonFacts({required this.user, required this.p, required this.classes, required this.kids, required this.depts, required this.classTeacherOf, required this.lessons, required this.owners, required this.teachesNow});
+  PersonFacts({required this.user, required this.p, required this.classes, required this.kids, required this.depts, required this.leads, required this.lessons, required this.owners, required this.teachesNow});
   final String user;
 
   /// users + staff + memberships + teachers in one row; null when the person is not on this device.
@@ -29,7 +30,11 @@ class PersonFacts {
   final int owners, teachesNow;
 
   /// Children they are guardian of, departments they belong to, classes they are class teacher of.
-  final int kids, depts, classTeacherOf;
+  final int kids, depts;
+
+  /// The classes they are class teacher of, by name.
+  final List<String> leads;
+  int get classTeacherOf => leads.length;
 
   bool get here => p != null;
   String get name => (p?['name'] as String?) ?? '';
@@ -70,10 +75,13 @@ PersonFacts readFacts(Db db, String user) {
     teachesNow: rows.length,
     kids: db.count('SELECT count(*) FROM guardians WHERE user = ?', [id]),
     depts: db.count('SELECT count(*) FROM assignments WHERE staff = ?', [id]),
-    classTeacherOf: db.count(
-      'SELECT count(*) FROM relations WHERE role = ? AND resource = ? AND kind = 0 AND holder = ? AND (expires IS NULL OR expires > ?)',
-      [bytesOf(classTeacherRoleHex), Scope.stream, id, DateTime.now().millisecondsSinceEpoch],
-    ),
+    leads: [
+      for (final r in db.select(
+        'SELECT object FROM relations WHERE role = ? AND resource = ? AND kind = 0 AND holder = ? AND (expires IS NULL OR expires > ?)',
+        [bytesOf(classTeacherRoleHex), Scope.stream, id, DateTime.now().millisecondsSinceEpoch],
+      ))
+        streamName(db, hexOf(r['object'])),
+    ],
   );
 }
 

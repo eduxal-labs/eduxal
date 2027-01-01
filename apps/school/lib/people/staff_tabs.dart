@@ -195,7 +195,7 @@ class PersonAccess extends StatelessWidget {
                     icon: invited ? Icons.person_add_alt : Icons.check_circle_outline,
                     tint: invited ? Tint.amber : Tint.teal,
                     title: invited ? 'Invited, not in yet' : 'Uses the app',
-                    meta: invited ? 'Invited ${ago((d.m!['created'] as int?) ?? 0)}${d.m!['expires'] == null ? '' : ' · the invite ends ${date(d.m!['expires'] as int)}'}' : 'Joined ${date(d.m!['created'] as int?)}',
+                    meta: invited ? 'Invited ${ago((d.m!['created'] as int?) ?? 0)}${d.m!['expires'] == null ? '' : ' · the invite ends ${date(d.m!['expires'] as int)}'}' : 'Signs in with their phone number',
                     action: invited && s.access.anywhere('memberships', 'resend') ? 'Send again' : null,
                     onAction: () => resendInviteTo(context, user, name, facts.phone),
                   ),

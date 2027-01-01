@@ -6,7 +6,6 @@ import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../data/ids.dart';
-import '../screens/office_people.dart' show staffStatus;
 import '../ui/kit.dart';
 import '../ui/scope.dart';
 import 'person_facts.dart';
@@ -45,40 +44,28 @@ class PersonOverview extends StatelessWidget {
         ];
         final facts_ = <KeyFact>[
           if (facts.isTeacher) ...[
-            KeyFact('Classes taught', '${facts.classes}'),
-            KeyFact('Lessons a week', '${facts.lessons}'),
-            if (facts.classTeacherOf > 0) KeyFact('Class teacher of', '${facts.classTeacherOf}'),
+            KeyFact('Classes', '${facts.classes}'),
+            KeyFact('Lessons', '${facts.lessons} a week'),
+            if (facts.classTeacherOf > 0) KeyFact('Class teacher', facts.classTeacherOf <= 2 ? facts.leads.join(', ') : '${facts.classTeacherOf} classes'),
           ] else if (facts.works) ...[
             KeyFact('Roles', facts.owner ? 'Owner' : '${d.roles}'),
             KeyFact('Departments', '${facts.depts}'),
           ],
-          if (facts.isGuardian) KeyFact('Children', '${facts.kids}'),
+          if (facts.isGuardian) ...[
+            KeyFact('Children', '${facts.kids}'),
+            if (!facts.works) KeyFact('In the app', facts.waitingInvite ? 'Not yet' : (p['member'] == 1 ? 'Yes' : 'No'), tone: facts.waitingInvite ? Tone.wait : null),
+          ],
         ];
-        final phone = p['phone'] as String?, email = p['email'] as String?;
-        final status = facts.status;
+        final email = p['email'] as String?;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             NeedsAttention(attention),
             KeyFacts(facts_),
-            Group(
-              title: 'Contact',
-              top: 6,
-              children: [
-                InfoRow('Phone', phone == null || phone.isEmpty ? 'Not given' : phone),
-                InfoRow('Email', email == null || email.isEmpty ? 'Not given' : email),
-              ],
-            ),
-            if (facts.works)
-              Group(
-                title: 'At the school',
-                top: 18,
-                children: [
-                  if (facts.isStaff) InfoRow('Status', staffStatus[status] ?? 'Active'),
-                  if (p['member'] == 1 && p['joined'] != null) InfoRow('Joined', date(p['joined'] as int?)),
-                  if (facts.isTeacher && !facts.isStaff) const InfoRow('Teaching', 'Teacher'),
-                ],
-              ),
+            // the phone number is in the head of the page
+            if (email != null && email.isNotEmpty) Group(title: 'Contact', top: 6, children: [InfoRow('Email', email)]),
+            // the job title and the state are in the head of the page; the roles, departments and licence have their tabs
+            if (facts.works && p['member'] == 1 && p['joined'] != null) Group(title: 'At the school', top: 18, children: [InfoRow('Joined', date(p['joined'] as int?))]),
           ],
         );
       },

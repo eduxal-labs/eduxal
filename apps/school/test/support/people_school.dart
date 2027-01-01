@@ -13,7 +13,10 @@ import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/data/schema.dart';
 import 'package:eduxal_school/data/user_store.dart';
 import 'package:eduxal_school/sync/school.dart';
+import 'package:eduxal_school/ui/kit.dart' show Segments;
 import 'package:eduxal_school/ui/scope.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const viewerHex = '0a0a0a0a0a0a0a0a0a0a0a0a';
@@ -68,6 +71,20 @@ Future<SchoolCtx> peopleSchool({String viewer = 'owner', List<(String, String)> 
   put(db, 'subjects', {'id': pid(31), 'grade': pid(10), 'name': 'English', 'position': 2});
   for (final (i, t) in ['Fractions', 'Decimals', 'Geometry', 'Algebra'].indexed) {
     put(db, 'topics', {'id': pid(40 + i), 'subject': pid(30), 'name': t, 'position': i});
+  }
+  // a published timetable: four lessons a day on every weekday, Mathematics of 7 Blue (Mary) and English of 7 Red (Mary), Mathematics of 7 Red (Bella)
+  put(db, 'schedules', {'id': pid(150), 'name': 'Day', 'created': now});
+  for (final (i, (a, b, kind, name)) in [(480, 520, 0, 'Lesson 1'), (520, 560, 0, 'Lesson 2'), (560, 580, 1, 'Break'), (580, 620, 0, 'Lesson 3'), (620, 660, 0, 'Lesson 4')].indexed) {
+    put(db, 'periods', {'id': pid(151 + i), 'schedule': pid(150), 'name': name, 'starts': a, 'ends': b, 'kind': kind, 'position': i + 1});
+  }
+  db.execute('UPDATE streams SET schedule = ?', [pid(150)]);
+  put(db, 'timetables', {'id': pid(160), 'term': pid(2), 'name': 'Term 1', 'status': 1, 'created': now, 'updated': now});
+  var slot = 0;
+  for (var day = 1; day <= 5; day++) {
+    for (final (allocation, period) in [(50, 151), (51, 152), (52, 154), (50, 155)]) {
+      if ((day + period) % 3 == 0) continue;
+      put(db, 'slots', {'id': pid(200 + slot++), 'timetable': pid(160), 'day': day, 'period': pid(period), 'span': 1, 'week': 0, 'allocation': pid(allocation)});
+    }
   }
   // staff
   put(db, 'staff', {'user': bytesOf(teacher), 'title': 'Mathematics teacher', 'status': 0, 'created': now - 300 * dayMs, 'updated': now});
@@ -130,6 +147,19 @@ Future<SchoolCtx> peopleSchool({String viewer = 'owner', List<(String, String)> 
     ...grants,
   ];
   final access = Access.compute(db, me, cat, {'owner': viewer == 'owner', 'can': [for (final x in lines) g(x.$1, x.$2)]}, false, true, test);
-  db.touch({for (final t in ['users', 'staff', 'teachers', 'memberships', 'streams', 'grades', 'subjects', 'allocations', 'students', 'placements', 'guardians', 'relations', 'roles', 'assignments', 'departments', 'specialties', 'invoices', 'payments', 'settlements', 'notices', 'reads', 'assessments', 'homeworks', 'results', 'exams', 'papers', 'registers', 'coverage', 'topics']) t});
+  db.touch({for (final t in ['users', 'staff', 'teachers', 'memberships', 'streams', 'grades', 'subjects', 'allocations', 'students', 'placements', 'guardians', 'relations', 'roles', 'assignments', 'departments', 'specialties', 'invoices', 'payments', 'settlements', 'notices', 'reads', 'assessments', 'homeworks', 'results', 'exams', 'papers', 'registers', 'coverage', 'topics', 'schedules', 'periods', 'timetables', 'slots']) t});
   return SchoolCtx(id: 'aa' * 12, name: 'Test', sync: sync, access: access, currency: 'KES', openSection: (_) {});
+}
+
+/// A tab of a person's page by its name: a word in the bar, or an icon with the name as its tooltip.
+Finder personTab(String name) {
+  final icons = find.byKey(const Key('person-tabs-icons'));
+  return icons.evaluate().isNotEmpty ? find.descendant(of: icons, matching: find.byTooltip(name)) : find.descendant(of: find.byType(Segments<String>), matching: find.text(name));
+}
+
+Future<void> openPersonTab(WidgetTester t, String name) async {
+  await t.ensureVisible(personTab(name));
+  await t.pumpAndSettle();
+  await t.tap(personTab(name));
+  await t.pumpAndSettle();
 }

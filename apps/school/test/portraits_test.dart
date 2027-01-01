@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:eduxal_core/eduxal_core.dart' show ApiClient, Tokens;
+import 'package:eduxal_core/eduxal_core.dart' show ApiClient, DetailHero, Tokens;
 import 'package:eduxal_school/api.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/idcard/idcard_data.dart';
@@ -13,6 +13,8 @@ import 'package:eduxal_school/idcard/idcard_faces.dart' show IdSide;
 import 'package:eduxal_school/idcard/idcard_pdf.dart';
 import 'package:eduxal_school/session.dart';
 import 'package:eduxal_school/testing/drawn_pictures.dart';
+import 'package:eduxal_school/screens/student_page.dart' show StudentPage;
+import 'package:eduxal_school/ui/person_row.dart' show PersonKind, PersonPhoto;
 import 'package:eduxal_school/ui/photo.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:flutter/widgets.dart';
@@ -140,6 +142,33 @@ void main() {
       forgetPictures();
       final card = (await t.runAsync(() => studentPhotoBytes(s.id, hex, now)))!;
       expect(isPng(card), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a kept drawing is a picture in the list, on the student\'s page and on the id card', (t) async {
+      final s = await school(t);
+      final id = idOf(67), hex = hexOf(id);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      insertRow(s.db, 'students', {'id': id, 'name': 'Amina Hassan Ali', 'number': 15, 'gender': 1, 'status': 0, 'created': now, 'updated': now, 'photo': now});
+      final file = File('${session.dir}/photos/${s.id}/$hex-$now')..createSync(recursive: true);
+      file.writeAsBytesSync(svgBytes);
+      // the list
+      await pumpPage(t, s, Column(children: [PersonPhoto(kind: PersonKind.student, id: hex, name: 'Amina Hassan Ali', stamp: now)]), settle: false);
+      await until(t, () => isPng(file.readAsBytesSync()) && find.byType(Image).evaluate().isNotEmpty);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('AA'), findsNothing);
+      // the student's page
+      file.writeAsBytesSync(svgBytes);
+      forgetPictures();
+      await pumpPage(t, s, StudentPage(student: hex), settle: false, size: const Size(390, 844));
+      await until(t, () => isPng(file.readAsBytesSync()) && find.byType(Image).evaluate().isNotEmpty);
+      expect(isPng(file.readAsBytesSync()), isTrue);
+      expect(find.descendant(of: find.byType(DetailHero), matching: find.byType(Image)), findsOneWidget, reason: 'the head of the page shows the picture, not the initials');
+      // the id card
+      file.writeAsBytesSync(svgBytes);
+      forgetPictures();
+      final bytes = (await t.runAsync(() => studentPhotoBytes(s.id, hex, now)))!;
+      expect(isPng(bytes), isTrue);
       expect(t.takeException(), isNull);
     });
 

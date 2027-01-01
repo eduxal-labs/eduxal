@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/harness.dart' show idOf;
+import 'support/people_school.dart' show openPersonTab;
 import 'support/shell_kit.dart';
 
 const owner = Who('owner', owner: true, me: {'staff'}, dests: [], people: [], admin: [], finance: [], academics: []);
@@ -132,6 +133,7 @@ void main() {
     await settle(t);
     await t.tap(find.text('Teacher 1').first);
     await settle(t);
+    await openPersonTab(t, 'Departments and specialties');
     expect(find.text('SPECIALTIES'), findsWidgets);
     expect(find.text('Mathematics'), findsWidgets);
     expect(find.byTooltip('Set specialties'), findsOneWidget);

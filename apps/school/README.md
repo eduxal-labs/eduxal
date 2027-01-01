@@ -59,6 +59,18 @@ later; making a head or deputy needs `assignments.head`. The minutes are a list 
 them, `minutes_model.dart` writes each entry on the device at once and queues `dept_minutes.write`; `minutes_pdf.dart` prints them by person). Tests: `test/department_work_test.dart`,
 `test/department_people_test.dart`; `SHOTS=/some/folder flutter test test/departments_shots_test.dart` writes pictures (not kept in the repository).
 
+## People: one person's page
+A teacher, a member of staff and a guardian each have a page (`screens/office_a_people.dart` `PersonPage`; the head, the action row and the tab bar are the student page's own,
+shared in `ui/detail_tabs.dart` `TabbedDetail`). Picture, name, what they are, phone and state; the actions as icons with a word (most used first, the rest under More); then
+the tabs that fit the person and that the viewer may see (`people/person_facts.dart` `personTabs`): Overview; for a teacher Classes and subjects, Timetable, Work (marks and exam marks still to give,
+topics covered), Departments and specialties; for other staff Departments and Duties; for a guardian Children, Fees and payments, Notices; for both Attendance and leave, Pay, Documents and ID,
+Roles and access. Somebody who is several of these has the tabs of all, each once. A tab loads when it is opened and the page comes back on the tab it was left on. Tests: `people_tabs_test`,
+`people_page_test`, `people_menu_test`; `SHOTS=/some/folder flutter test test/people_shots_test.dart` writes pictures (not kept in the repository).
+
+## Drawn pictures (Test schools)
+Made-up people of a Test school have drawn portraits (`ui/photo.dart`). The school sends an SVG where no photo was put; the app turns it into a PNG once and keeps that (an SVG an older app kept as the photo
+file is turned into a picture the next time it is shown). The Test tools (Generated) have **Add drawn pictures** for students who have none (all, or chosen). Tests: `portraits_test`.
+
 ## Run and check
     flutter build linux --debug --dart-define=DEMO=true --dart-define=START=sunrise/classes
     tool/shot.sh /tmp/x.png 390x844      # phone size; 1280x800 for desktop

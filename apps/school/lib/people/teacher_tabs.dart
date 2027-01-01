@@ -190,17 +190,17 @@ class PersonWork extends StatelessWidget {
                 top: w.papers.isEmpty && owing.isEmpty ? 6 : 18,
                 children: [for (final x in rest.take(12)) _workItem(context, s, x)],
               ),
-            if (w.topics.isNotEmpty)
+            if (w.topics.any((t) => t.total > 0))
               Group(
                 title: 'Topics covered',
                 top: 18,
                 children: [
-                  for (final t in w.topics)
+                  for (final t in w.topics.where((t) => t.total > 0))
                     Item(
                       icon: Icons.donut_large_outlined,
                       title: '${t.subject} · ${t.stream}',
-                      meta: t.total == 0 ? 'The subject has no topics yet' : '${t.covered} of ${plural(t.total, 'topic')} covered by the work set',
-                      right: t.total == 0 ? null : '${(100 * t.covered / t.total).round()}%',
+                      meta: '${t.covered} of ${plural(t.total, 'topic')} covered by the work set',
+                      right: '${(100 * t.covered / t.total).round()}%',
                     ),
                 ],
               ),

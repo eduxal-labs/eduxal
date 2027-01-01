@@ -1,7 +1,6 @@
 // The tabs of a person's page: which tabs a teacher, other staff, a guardian and somebody who is several have, and which of them a viewer may
 // see; and what each tab holds (classes, work and marks to give, departments, attendance and leave, pay, documents, roles and access, children,
 // fees, notices).
-import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/people/family_tabs.dart';
 import 'package:eduxal_school/people/person_facts.dart';
 import 'package:eduxal_school/people/staff_tabs.dart';
