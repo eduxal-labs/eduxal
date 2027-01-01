@@ -17,7 +17,7 @@ import '../screens/classes_data.dart' show streamName;
 import '../screens/office_a_grant.dart' show GrantPage;
 import '../screens/office_a_people.dart' show InvitePage;
 import '../screens/office_a_students.dart' show AdmitPage;
-import '../screens/office_a_terms.dart' show createTerm;
+import '../screens/office_a_terms.dart' show createAcademicYear;
 import '../screens/office_b_fees.dart' show openRecord;
 import '../screens/office_b_notices.dart' show WriteNoticePage;
 import '../screens/classes_data.dart' as cls;
@@ -74,7 +74,7 @@ List<Hit> search(SchoolCtx s, String q) {
     if (a.anywhere('visits', 'log')) ('Log a sick-bay visit', 'health nurse sick', Icons.medical_services_outlined, (c) => go(c, const VisitPage())),
     if (a.anywhere('incidents', 'report')) ('Report an incident', 'discipline behaviour behavior', Icons.flag_outlined, (c) => go(c, const IncidentPage())),
     if (a.anywhere('notices', 'draft')) ('Write a notice', 'announcement message parents', Icons.campaign_outlined, (c) => go(c, const WriteNoticePage())),
-    if (a.anywhere('terms', 'create')) ('Create a term', 'new term dates calendar', Icons.event_outlined, (c) => createTerm(c, s)),
+    if (a.anywhere('terms', 'year')) ('Create an academic year', 'new year term terms dates calendar', Icons.event_outlined, (c) => createAcademicYear(c)),
     if (a.anywhere('relations', 'assign')) ('Give a role', 'access permission cover role', Icons.key_outlined, (c) => go(c, const GrantPage())),
     for (final d in destsFor(a)) ('Open ${d.label}', d.group, d.icon, (c) => s.openSection(d.key)),
     for (final p in innerPages(a)) ('Open ${p.title}', p.words, p.icon, (c) => s.openSection(p.key)),

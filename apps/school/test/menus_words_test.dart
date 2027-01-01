@@ -45,7 +45,7 @@ void main() {
     final sync = schoolOf(owner);
     final s = SchoolCtx(id: 'a' * 24, name: 'Test', sync: sync, access: Access0.of(sync.db, owner), currency: 'KES', openSection: (_) {});
     await pumpPage(t, s, const AcademicsScreen());
-    expect(find.text('No terms yet'), findsOneWidget);
+    expect(find.text('No academic years yet'), findsOneWidget);
     expect(find.text('Classes and bell times'), findsOneWidget);
     await t.tap(find.text('Classes and bell times'));
     await t.pumpAndSettle();

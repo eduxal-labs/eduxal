@@ -10,13 +10,14 @@ import '../data/takes.dart';
 import '../exams/types_data.dart' show decodeParts;
 import 'dataset.dart';
 import 'model.dart';
+import 'school_grading.dart';
 import 'series.dart';
 
 /// The tables whose change makes what was kept out of date.
 const analysisTables = {
   'results', 'papers', 'exams', 'placements', 'students', 'streams', 'grades', 'subjects', 'formats', 'bands', 'curriculums', 'absences',
   'reports', 'lines', 'allocations', 'takes', 'terms', 'topics', 'progress', 'joints', 'joint_members', 'joint_classes', 'joint_students', 'users',
-  'exam_marks', 'exam_entries', 'exam_takers', 'exam_rules', 'exam_sources', 'answers', 'picks',
+  'exam_marks', 'exam_entries', 'exam_takers', 'exam_rules', 'exam_sources', 'answers', 'picks', 'school_bands',
 };
 
 String _s(Object? v) => v is String ? v : '';
@@ -106,6 +107,14 @@ Dataset loadDataset(Db db) {
   final scales = <String, Scale>{};
   for (final r in rows('SELECT ${_h('id')}, ranking FROM curriculums')) {
     scales[_s(r[0])] = Scale(bandsBy[_s(r[0])] ?? const [], ranks: _b(r[1]));
+  }
+  // a grade the school has its own grading for is graded by it
+  if (has('school_bands')) {
+    scales.addAll(schoolScales(
+      rows('SELECT ${_h('grade')}, ${_hn('subject')}, ${_h('id')}, label, min, max, points, position FROM school_bands WHERE retired IS NULL ORDER BY position'),
+      scales,
+      {for (final g in grades) g.id: g.curriculum},
+    ));
   }
   final topics = [for (final r in rows('SELECT ${_h('id')}, ${_h('subject')}, name, position FROM topics')) ATopic(_s(r[0]), _s(r[1]), _s(r[2]), _i(r[3]))];
   // marks, cards and mastery are read when first needed

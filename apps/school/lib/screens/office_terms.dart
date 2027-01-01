@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
 import '../data/days.dart';
-import '../data/db.dart';
 import '../data/ids.dart';
 import '../ui/kit.dart';
 import '../ui/lists.dart';
@@ -272,11 +271,6 @@ Widget? _ttTools(BuildContext context, Map<String, Object?> t) {
 }
 
 /// "Term 2 2027": the term after the latest one.
-String nextTermName(Db db) {
-  final n = nextTermNumbers(db);
-  return 'Term ${n.number} ${n.year}';
-}
-
 AreaSummary termsSummary(SchoolCtx s) {
   final streams = s.db.count('SELECT count(*) FROM streams WHERE closed IS NULL');
   final drafts = s.access.anywhere('timetables', 'publish') ? s.db.count('SELECT count(*) FROM timetables WHERE status = 0') : 0;
@@ -290,7 +284,7 @@ AreaSummary termsSummary(SchoolCtx s) {
 void devTerms(BuildContext c, SchoolCtx s, String key) {
   switch (key) {
     case 'term':
-      createTerm(c, s);
+      createAcademicYear(c);
     case 'bells':
       devGo(c, s, const SetupPage());
     case 'tt':

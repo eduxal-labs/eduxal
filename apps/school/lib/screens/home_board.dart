@@ -318,8 +318,8 @@ Tile _fromStat(Stat t) => Tile(
 List<SetupStep> _steps(Db db, SchoolCtx s, Set<String> areas, void Function(String) open) {
   final a = s.access;
   final out = <SetupStep>[
-    if (a.anywhere('terms', 'create'))
-      SetupStep('Create the current term', 'Dates for registers, fees and reports', db.count('SELECT count(*) FROM terms') > 0, LucideIcons.calendarDays, () => open('academics')),
+    if (a.anywhere('terms', 'year'))
+      SetupStep('Create the academic year', 'Its terms, for registers, fees and reports', db.count('SELECT count(*) FROM terms') > 0, LucideIcons.calendarDays, () => open('academics')),
     if (a.anywhere('streams', 'create'))
       SetupStep('Add your classes', 'Grades and their streams', db.count('SELECT count(*) FROM streams') > 0, LucideIcons.school, () => open('terms')),
     if (a.anywhere('students', 'admit'))

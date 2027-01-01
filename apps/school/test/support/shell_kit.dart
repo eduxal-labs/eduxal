@@ -165,7 +165,7 @@ const whos = <Who>[
     'head',
     can: [
       ('students', 'list'), ('students', 'view'), ('staff', 'list'), ('staff', 'add'), ('memberships', 'invite'), ('roles', 'list'), ('roles', 'enable'), ('guardians', 'list'), ('guardians', 'contact'),
-      ('departments', 'list'), ('departments', 'create'), ('terms', 'create'), ('timetables', 'publish'), ('notices', 'list'), ('notices', 'draft'), ('notices', 'pin'), ('audit', 'view'), ('keeping', 'boarding'),
+      ('departments', 'list'), ('departments', 'create'), ('terms', 'year'), ('timetables', 'publish'), ('notices', 'list'), ('notices', 'draft'), ('notices', 'pin'), ('audit', 'view'), ('keeping', 'boarding'),
     ],
     dests: ['people', 'academics', 'notices', 'admin', 'settings'],
     people: ['students', 'staff', 'guardians', 'departments', 'roles'],

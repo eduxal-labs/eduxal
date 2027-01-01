@@ -194,6 +194,14 @@ enum Resource {
   RESOURCE_EXAM_TAKERS = 277;
   RESOURCE_EXAM_MARKS = 278;
   RESOURCE_EXAM_MARK_LOG = 279;
+  RESOURCE_YEARS = 290;
+  RESOURCE_CALENDAR = 291;
+  RESOURCE_TERM_PLANS = 292;
+  RESOURCE_PROMOTION = 293;
+  RESOURCE_PROMOTION_RULES = 294;
+  RESOURCE_PROMOTIONS = 295;
+  RESOURCE_PROMOTION_ITEMS = 296;
+  RESOURCE_SCHOOL_BANDS = 297;
 }
 
 // ---- users (0) ----
@@ -587,6 +595,11 @@ enum PlacementsAction {
   PLACEMENTS_MOVE = 2; // Move to another stream
   PLACEMENTS_END = 3; // End placement
   PLACEMENTS_PROMOTE = 4; // Promote at year end
+  PLACEMENTS_PREPARE = 5; // Prepare promotion
+  PLACEMENTS_DECIDE = 6; // Decide for a student
+  PLACEMENTS_CONFIRM = 7; // Confirm promotion
+  PLACEMENTS_UNDO = 8; // Undo promotion
+  PLACEMENTS_ASIDE = 9; // Set a promotion aside
 }
 message PlacementsPlace {
   bytes stream = 1; // 12-byte id
@@ -605,6 +618,25 @@ message PlacementsPromote {
   bytes from = 1; // 12-byte id
   optional bytes to = 2; // 12-byte id
   repeated bytes students = 3; // 12-byte id
+}
+message PlacementsPrepare {
+  sint64 kind = 1;
+  bytes period = 2; // 12-byte id
+}
+message PlacementsDecide {
+  bytes run = 1; // 12-byte id
+  bytes student = 2; // 12-byte id
+  sint64 kind = 3;
+  optional string name = 4;
+}
+message PlacementsConfirm {
+  bytes run = 1; // 12-byte id
+}
+message PlacementsUndo {
+  bytes run = 1; // 12-byte id
+}
+message PlacementsAside {
+  bytes run = 1; // 12-byte id
 }
 
 // ---- records (13) ----
@@ -730,6 +762,10 @@ enum TermsAction {
   TERMS_CREATE = 1; // Create
   TERMS_EDIT = 2; // Edit dates
   TERMS_DELETE = 3; // Delete
+  TERMS_YEAR = 4; // Make an academic year
+  TERMS_YEAR_EDIT = 5; // Rename an academic year
+  TERMS_YEAR_DELETE = 6; // Delete an academic year
+  TERMS_ADD = 7; // Add a term to a year
 }
 message TermsCreate {
   bytes id = 1; // 12-byte id
@@ -748,6 +784,33 @@ message TermsEdit {
 }
 message TermsDelete {
   bytes id = 1; // 12-byte id
+}
+message TermsYear {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+  sint64 number = 3;
+  sint64 starts = 4; // ms since 1970
+  message TermsItem {
+    bytes id = 1; // 12-byte id
+    sint64 number = 2;
+    sint64 starts = 3; // ms since 1970
+    sint64 ends = 4; // ms since 1970
+  }
+  repeated TermsItem terms = 5;
+}
+message TermsYearEdit {
+  bytes id = 1; // 12-byte id
+  string name = 2;
+}
+message TermsYearDelete {
+  bytes id = 1; // 12-byte id
+}
+message TermsAdd {
+  bytes id = 1; // 12-byte id
+  bytes year = 2; // 12-byte id
+  sint64 number = 3;
+  sint64 starts = 4; // ms since 1970
+  sint64 ends = 5; // ms since 1970
 }
 
 // ---- streams (23) ----
@@ -1838,6 +1901,12 @@ enum SettingsAction {
   SETTINGS_CURRENCY = 4; // Set currency
   SETTINGS_RELAX = 5; // Relax two-person rules
   SETTINGS_ZONE = 6; // Set time zone
+  SETTINGS_CALENDAR = 7; // Set the school calendar
+  SETTINGS_PROMOTION = 8; // Set promotion
+  SETTINGS_PROMOTION_GRADE = 9; // Set promotion for a grade
+  SETTINGS_GRADING = 10; // Set a grading
+  SETTINGS_GRADING_COPY = 11; // Copy a grading
+  SETTINGS_GRADING_RESET = 12; // Use the curriculum grading
 }
 message SettingsDays {
   sint64 days = 1;
@@ -1862,6 +1931,64 @@ message SettingsRelax {
 }
 message SettingsZone {
   optional string zone = 1;
+}
+message SettingsCalendar {
+  sint64 terms = 1;
+  sint64 month = 2;
+  sint64 day = 3;
+  message PlanItem {
+    sint64 number = 1;
+    sint64 length = 2;
+    sint64 unit = 3;
+    sint64 gap = 4;
+    sint64 gapunit = 5;
+  }
+  repeated PlanItem plan = 4;
+}
+message SettingsPromotion {
+  bool enabled = 1;
+  sint64 each = 2;
+  sint64 timing = 3;
+  sint64 after = 4;
+  sint64 month = 5;
+  sint64 day = 6;
+  sint64 basis = 7;
+  optional sint64 etype = 8;
+  sint64 rule = 9;
+  sint64 pass = 10;
+  optional sint64 points = 11;
+  sint64 enough = 12;
+  bool auto = 13;
+}
+message SettingsPromotionGrade {
+  bytes grade = 1; // 12-byte id
+  optional sint64 rule = 2;
+  optional sint64 pass = 3;
+  optional sint64 points = 4;
+  optional bool skip = 5;
+  optional bool clear = 6; // field numbers of this message to empty
+}
+message SettingsGrading {
+  bytes grade = 1; // 12-byte id
+  optional bytes subject = 2; // 12-byte id
+  message RowsItem {
+    string label = 1;
+    sint64 min = 2;
+    sint64 max = 3;
+    sint64 points = 4;
+  }
+  repeated RowsItem rows = 3;
+}
+message SettingsGradingCopy {
+  bytes grade = 1; // 12-byte id
+  optional bytes subject = 2; // 12-byte id
+  repeated bytes to = 3; // 12-byte id
+  optional bool all = 4;
+}
+message SettingsGradingReset {
+  bytes grade = 1; // 12-byte id
+  optional bytes subject = 2; // 12-byte id
+  optional bool all = 3;
 }
 
 // ---- hours (61) ----
@@ -4578,4 +4705,44 @@ enum ExamMarksAction {
 // ---- exam_mark_log (279) ----
 enum ExamMarkLogAction {
   EXAM_MARK_LOG_VIEW = 0; // View (read)
+}
+
+// ---- years (290) ----
+enum YearsAction {
+  YEARS_LIST = 0; // List (read)
+}
+
+// ---- calendar (291) ----
+enum CalendarAction {
+  CALENDAR_VIEW = 0; // View (read)
+}
+
+// ---- term_plans (292) ----
+enum TermPlansAction {
+  TERM_PLANS_VIEW = 0; // View (read)
+}
+
+// ---- promotion (293) ----
+enum PromotionAction {
+  PROMOTION_VIEW = 0; // View (read)
+}
+
+// ---- promotion_rules (294) ----
+enum PromotionRulesAction {
+  PROMOTION_RULES_VIEW = 0; // View (read)
+}
+
+// ---- promotions (295) ----
+enum PromotionsAction {
+  PROMOTIONS_LIST = 0; // List (read)
+}
+
+// ---- promotion_items (296) ----
+enum PromotionItemsAction {
+  PROMOTION_ITEMS_LIST = 0; // List (read)
+}
+
+// ---- school_bands (297) ----
+enum SchoolBandsAction {
+  SCHOOL_BANDS_LIST = 0; // List (read)
 }
