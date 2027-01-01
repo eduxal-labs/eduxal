@@ -1,6 +1,8 @@
 // Settings: the place where the school's own settings live. Reached through More on a phone and the sidebar on a wide screen; the parts are tabs
 // on top of a phone and rows under Settings in the sidebar; each person gets only the parts they may; what used to be in Administration, Finance,
 // Online and the Library is here and no longer there; Subjects of each grade, with the school's own and joint subjects, at every size.
+import 'dart:typed_data';
+
 import 'package:eduxal_core/eduxal_core.dart' show ExField;
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/online/manage_page.dart' show ManagePage;
@@ -12,6 +14,7 @@ import 'package:eduxal_school/screens/records_library.dart';
 import 'package:eduxal_school/settings/academic_settings.dart';
 import 'package:eduxal_school/settings/settings_parts.dart';
 import 'package:eduxal_school/settings/settings_place.dart';
+import 'package:eduxal_school/screens/staff_invites.dart' show invitesOf, invitesWaiting;
 import 'package:eduxal_school/settings/subjects_grades.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/search.dart';
@@ -29,6 +32,9 @@ Future<void> _settle(WidgetTester t, [int n = 4]) async {
     await t.pump(const Duration(milliseconds: 350));
   }
 }
+
+/// An id for many rows (idOf keeps only the last byte).
+Uint8List _big(int n) => Uint8List.fromList([for (var i = 0; i < 12; i++) i >= 8 ? (n >> (8 * (11 - i))) & 255 : 0]);
 
 SchoolCtx _ctx(WidgetTester t) => School.of(t.element(find.byType(Scaffold).first));
 
@@ -370,6 +376,54 @@ void main() {
         });
       }
     }
+  });
+
+  group('the sums, the empty and the very large', () {
+    shellTest('the numbers on the grades add up: subjects, the school\'s own, joint, students', (t) async {
+      final s = _school(_owner);
+      final rows = gradeLines(s.db);
+      final g7 = rows.firstWhere((g) => g.name == 'Grade 7'), g8 = rows.firstWhere((g) => g.name == 'Grade 8');
+      expect((g7.subjects, g7.own, g7.joint, g7.students), (3, 1, 0, 6));
+      expect((g8.subjects, g8.own, g8.joint, g8.students), (1, 0, 0, 0));
+      expect(gradeWords(g7), '3 subjects · 1 of the school\'s own');
+      expect(gradeWords(g8), '1 subject');
+      expect(gradeLines(schoolOf(const Who('nobody', dests: [])).db), isEmpty, reason: 'a school with no grade');
+    });
+
+    shellTest('40 grades of 30 subjects, and 500 invites, open and count without a fault', (t) async {
+      final s = schoolOf(_owner);
+      final db = s.db;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      db.tx(() {
+        for (var g = 0; g < 40; g++) {
+          insertRow(db, 'grades', {'id': _big(1000 + g), 'name': 'Grade ${g + 1}', 'position': g});
+          for (var k = 0; k < 30; k++) {
+            insertRow(db, 'subjects', {'id': _big(5000 + g * 30 + k), 'grade': _big(1000 + g), 'name': 'Subject $k', 'position': k, 'own': k % 10 == 0 ? 1 : 0});
+          }
+        }
+        for (var i = 0; i < 500; i++) {
+          insertRow(db, 'users', {'id': _big(20000 + i), 'name': 'Person ${i + 1}', 'phone': '+2547${(10000000 + i).toString()}'});
+          insertRow(db, 'memberships', {'user': _big(20000 + i), 'status': 0, 'created': now - (i % 30) * 86400000});
+        }
+      });
+      db.touch({'grades', 'subjects', 'users', 'memberships'});
+      final lines = gradeLines(db);
+      expect(lines.length, 40);
+      expect([for (final g in lines) (g.subjects, g.own)].toSet(), {(30, 3)});
+      expect(invitesOf(db).length, 500);
+      expect(invitesWaiting(db), 500);
+      await pumpShell(t, s.id, size: _w1280);
+      _ctx(t).openSection('people.staff.invites');
+      await _settle(t);
+      expect(find.text('Invites · 500'), findsNothing, reason: 'the number is on the sidebar row, not repeated in a tab row');
+      expect(find.textContaining('500 invites'), findsWidgets);
+      _ctx(t).openSection('settings.academics');
+      await _settle(t);
+      await t.tap(find.byKey(const Key('settings-subjects')));
+      await _settle(t);
+      expect(find.text('40 GRADES'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   });
 
   test('the parts have different names, keys and words', () {
