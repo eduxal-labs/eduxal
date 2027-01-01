@@ -108,6 +108,7 @@ class _CalendarPageState extends State<CalendarPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 6),
                 const GroupTitle('Terms in a year'),
                 const SizedBox(height: 10),
                 Wrap(
@@ -222,7 +223,7 @@ class _TermPlanCard extends StatelessWidget {
         const SizedBox(height: 12),
         SpanField(label: 'Lasts', n: p.length == 0 ? null : p.length, unit: p.unit, onChanged: (n, u) => onChanged((q) => q.copy(length: n ?? 0, unit: u))),
         const SizedBox(height: 14),
-        SpanField(label: last ? 'Holiday after, until the next year starts' : 'Holiday after', n: p.gap, unit: p.gapUnit, zero: true, onChanged: (n, u) => onChanged((q) => q.copy(gap: n ?? 0, gapUnit: u))),
+        SpanField(label: last ? 'Holiday after (until the year starts)' : 'Holiday after', n: p.gap, unit: p.gapUnit, onChanged: (n, u) => onChanged((q) => q.copy(gap: n ?? 0, gapUnit: u))),
       ],
     ),
   );

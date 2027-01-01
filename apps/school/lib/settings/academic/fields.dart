@@ -95,40 +95,28 @@ class _TextBoxState extends State<TextBox> {
 
 /// A length: a number and what it is counted in (days, weeks, months).
 class SpanField extends StatelessWidget {
-  const SpanField({super.key, required this.label, required this.n, required this.unit, required this.onChanged, this.zero = false});
+  const SpanField({super.key, required this.label, required this.n, required this.unit, required this.onChanged});
   final String label;
   final int? n;
   final Unit unit;
   final void Function(int? n, Unit unit) onChanged;
 
-  /// 0 is fine (no holiday).
-  final bool zero;
-
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Wrap(
+    spacing: 10,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.end,
     children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(label, style: Ex.text(size: 14, weight: FontWeight.w600)),
-      ),
-      Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          NumberBox(label: 'How many', value: n, width: 104, max: 999, onChanged: (v) => onChanged(v, unit)),
-          SizedBox(
-            width: 230,
-            child: Segments<Unit>(
-              expand: true,
-              height: 44,
-              items: [for (final u in Unit.values) (u, unitWords[u]!.$2[0].toUpperCase() + unitWords[u]!.$2.substring(1))],
-              value: unit,
-              onChanged: (u) => onChanged(n, u),
-            ),
-          ),
-        ],
+      NumberBox(label: label, value: n, width: 140, max: 999, onChanged: (v) => onChanged(v, unit)),
+      SizedBox(
+        width: 230,
+        child: Segments<Unit>(
+          expand: true,
+          height: 44,
+          items: [for (final u in Unit.values) (u, unitWords[u]!.$2[0].toUpperCase() + unitWords[u]!.$2.substring(1))],
+          value: unit,
+          onChanged: (u) => onChanged(n, u),
+        ),
       ),
     ],
   );

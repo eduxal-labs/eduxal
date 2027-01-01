@@ -37,7 +37,12 @@ List<Queued> queuedAll(Db db) => [
 /// A school with a year that is on now (its Term I over, Term II now, Term III ahead), the year before it (three terms, all over), and an older year that was made by an app that knew no
 /// years (its terms name a year number, no year holds them).
 SchoolCtx yearsSchool(SchoolCtx s) {
-  final db = s.db;
+  fillYears(s.db);
+  return s;
+}
+
+/// The rows of [yearsSchool] in any school's database.
+void fillYears(Db db) {
   final now = DateTime.now().millisecondsSinceEpoch;
   final y = DateTime.now().year;
   void year(int n, String name, int number, List<(int, int, int)> terms) {
@@ -52,7 +57,6 @@ SchoolCtx yearsSchool(SchoolCtx s) {
   // terms that no year holds (nothing lost from the list)
   insertRow(db, 'terms', {'id': aid(120), 'year': y - 3, 'number': 1, 'name': 'Term 1 ${y - 3}', 'starts': now - 1200 * oneDay, 'ends': now - 1120 * oneDay, 'created': now});
   db.touch({'years', 'terms'});
-  return s;
 }
 
 /// Two grades of one curriculum, each with two subjects, and the curriculum's overall bands (A to D); a class with a student in each grade.

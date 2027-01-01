@@ -4,6 +4,7 @@
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../settings/academic_settings.dart' show academicSettings;
 import '../idcard/idcard_settings.dart' show IdCardSettingsPage, mayChangeIdCard;
 import '../testing/generated_page.dart';
 import '../ui/kit.dart';
@@ -49,6 +50,8 @@ class SettingsTab extends StatelessWidget {
         const Heading('Settings', quiet: true),
         BoardingSwitch(top: wide ? 18 : 12),
         if (canSetFinanceSettings(s.access)) const FinanceSettingsTab(),
+        // a place for the academic settings until the Settings place has them (lib/settings/academic_settings.dart is what it shows)
+        if (academicSettings(context).isNotEmpty) Group(title: 'Academics', top: 22, children: academicSettings(context)),
         if (mayChangeIdCard(s))
           Group(
             title: 'Student ID',

@@ -150,7 +150,7 @@ class _NewYearPageState extends State<NewYearPage> {
                       _named = v.trim().isNotEmpty;
                       if (!_named) _name = label.name;
                     })),
-                    Hint(_named && _name.trim() != label.name ? 'The year number is ${label.number}: fees, classes and exams keep it.' : 'A year inside one calendar year is named by it, and one that runs into the next by both: ${label.name}. You can change it.'),
+                    Hint(_named && _name.trim() != label.name ? 'The year number is ${label.number}: fees, classes and exams keep it.' : 'Named by its calendar year, or by two when it runs into the next. You can change it.'),
                     const SizedBox(height: 16),
                     ExDateField(
                       label: 'The year starts',
@@ -221,7 +221,7 @@ class _TermCard extends StatelessWidget {
             builder: (c, box) {
               final a = ExDateField(label: 'Starts', value: DateTime(first.year, first.month, first.day), onChanged: starts, first: DateTime(first.year - 3), last: DateTime(first.year + 3));
               final b = ExDateField(label: 'Ends', value: DateTime(last.year, last.month, last.day), onChanged: ends, first: DateTime(first.year - 3), last: DateTime(first.year + 3));
-              return box.maxWidth < 420
+              return box.maxWidth < 300
                   ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 10), b])
                   : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
             },

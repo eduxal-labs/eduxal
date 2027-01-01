@@ -7,7 +7,6 @@ import 'package:eduxal_school/settings/academic/new_year_page.dart';
 import 'package:eduxal_school/settings/academic/promotion_page.dart';
 import 'package:eduxal_school/settings/academic/promotion_run_page.dart';
 import 'package:eduxal_school/settings/academic_settings.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,7 +91,7 @@ void main() {
             return true;
           });
         }
-        visit(t.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+        visit(t.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
       }
     }
     handle.dispose();

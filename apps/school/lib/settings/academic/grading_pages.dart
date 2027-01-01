@@ -476,69 +476,90 @@ class _RowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final lowText = locked ? '0' : (row.low == null ? '' : percentText(row.low!));
     final to = above == null ? '100' : (above! > 0 ? percentText(above! - 1) : '0');
+    Widget grade() => ExSelect<String>(
+      label: 'Grade',
+      choices: [
+        for (final (l, _) in labels) ExChoice(l, l),
+        if (row.label.isNotEmpty && !labels.any((x) => x.$1 == row.label)) ExChoice(row.label, row.label),
+      ],
+      value: row.label.isEmpty ? null : row.label,
+      hint: 'Choose',
+      other: (c) async {
+        final t = await otherLabel(c);
+        return t == null ? null : ExChoice(t, t);
+      },
+      otherLabel: 'Another grade',
+      onChanged: (v) {
+        if (v == null) return;
+        row.label = v;
+        final p = labels.where((x) => x.$1 == v).firstOrNull;
+        if (p != null && row.points == null) row.points = p.$2;
+        onChanged();
+      },
+    );
+    Widget from() => PercentBox(
+      label: 'From',
+      value: locked ? 0 : row.low,
+      enabled: !locked,
+      onChanged: (v) {
+        row.low = v;
+        onChanged();
+      },
+    );
+    Widget points() => NumberBox(
+      label: 'Points',
+      value: row.points,
+      max: 100,
+      onChanged: (v) {
+        row.points = v;
+        onChanged();
+      },
+    );
+    final says = row.low == null && !locked ? '' : 'Marks $lowText to $to get ${row.label.isEmpty ? 'this grade' : row.label}.';
+    final remove = more
+        ? IconButton(
+            tooltip: 'Remove ${row.label.isEmpty ? 'this grade' : row.label}',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: onRemove,
+            icon: const Icon(LucideIcons.trash2, size: 18, color: Ex.muted),
+          )
+        : const SizedBox(width: 44);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       decoration: BoxDecoration(color: Ex.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kCardBorder)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // wide enough for the grade, its start and its points in one line; otherwise the grade above, its start and points under it
+          final one = box.maxWidth >= 540;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (one)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 150,
-                      child: ExSelect<String>(
-                        label: 'Grade',
-                        choices: [
-                          for (final (l, _) in labels) ExChoice(l, l),
-                          if (row.label.isNotEmpty && !labels.any((x) => x.$1 == row.label)) ExChoice(row.label, row.label),
-                        ],
-                        value: row.label.isEmpty ? null : row.label,
-                        hint: 'Choose',
-                        other: (c) async {
-                          final t = await otherLabel(c);
-                          return t == null ? null : ExChoice(t, t);
-                        },
-                        otherLabel: 'Another grade',
-                        onChanged: (v) {
-                          if (v == null) return;
-                          row.label = v;
-                          final p = labels.where((x) => x.$1 == v).firstOrNull;
-                          if (p != null && row.points == null) row.points = p.$2;
-                          onChanged();
-                        },
-                      ),
-                    ),
-                    PercentBox(label: 'From', value: locked ? 0 : row.low, enabled: !locked, onChanged: (v) {
-                      row.low = v;
-                      onChanged();
-                    }),
-                    NumberBox(label: 'Points', value: row.points, width: 88, max: 100, onChanged: (v) {
-                      row.points = v;
-                      onChanged();
-                    }),
+                    SizedBox(width: 200, child: grade()),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 140, child: from()),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 110, child: points()),
+                    const Spacer(),
+                    remove,
                   ],
+                )
+              else ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: grade()), const SizedBox(width: 6), remove]),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: from()), const SizedBox(width: 10), Expanded(flex: 2, child: points())]),
                 ),
-                const SizedBox(height: 6),
-                Text(row.low == null && !locked ? '' : 'Marks $lowText to $to get ${row.label.isEmpty ? 'this grade' : row.label}.', style: Ex.text(size: 12.5, color: kMuted)),
               ],
-            ),
-          ),
-          if (more)
-            IconButton(
-              tooltip: 'Remove ${row.label.isEmpty ? 'this grade' : row.label}',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              onPressed: onRemove,
-              icon: const Icon(LucideIcons.trash2, size: 18, color: Ex.muted),
-            ),
-        ],
+              if (says.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, right: 8), child: Text(says, style: Ex.text(size: 12.5, color: kMuted))),
+            ],
+          );
+        },
       ),
     );
   }

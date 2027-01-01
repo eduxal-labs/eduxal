@@ -2,6 +2,7 @@
 // each one is (over, current or ahead). A year and a term each have a small menu for the changes the person may make.
 
 import 'package:eduxal_core/eduxal_core.dart' hide Icons, Group, BackSquare;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:eduxal_school/ui/icons.dart';
 
@@ -11,6 +12,9 @@ import 'year_actions.dart';
 import 'years_data.dart';
 
 const _day = 86400000;
+
+/// Jun 2026: a year runs over many months, so its row gives the months.
+String _months(int ms) => DateFormat.yMMM().format(DateTime.fromMillisecondsSinceEpoch(ms));
 
 class YearCard extends StatelessWidget {
   const YearCard({super.key, required this.year, required this.now, required this.open, required this.onToggle, required this.onOpenTerm});
@@ -44,7 +48,7 @@ class YearCard extends StatelessWidget {
               title: year.name,
               tag: cur ? 'Current' : null,
               tagTint: Tint.teal,
-              meta: '${date(year.starts)} to ${date(year.ends)} · ${year.terms.isEmpty ? 'no terms' : plural(year.terms.length, 'term')}',
+              meta: '${_months(year.starts)} to ${_months(year.ends)} · ${year.terms.isEmpty ? 'no terms' : plural(year.terms.length, 'term')}',
               onTap: onToggle,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
