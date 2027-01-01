@@ -158,8 +158,8 @@ void main() {
       await startShellTests(t);
       final big = await bigSchool(grades: 2, perGrade: 3, lessons: 12);
       final s = big.school;
-      session.user.put('tt:view${s.id}', 'classes');
-      await pumpPage(t, s, TimetablePage(id: big.id), size: size);
+      final first = hexOf(s.db.first('SELECT id FROM streams ORDER BY name LIMIT 1')!['id']);
+      await pumpPage(t, s, TimetablePage(id: big.id, stream: first), size: size);
       expect(sideways(t), closeTo(0, 0.5));
       final box = t.getRect(find.byType(TtGrid));
       // the last time column ends inside the grid
@@ -187,7 +187,7 @@ void main() {
       // the day buttons are at least 44 high
       for (final d in ['Mon', 'Tue']) {
         expect(t.getSize(find.text(d).first).height, greaterThan(10));
-        final box = find.ancestor(of: find.text(d), matching: find.byType(InkWell)).first;
+        final box = find.ancestor(of: find.text(d), matching: find.byType(GestureDetector)).first;
         expect(t.getSize(box).height, greaterThanOrEqualTo(44));
       }
       await t.pumpWidget(const SizedBox());
@@ -218,30 +218,48 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the owner has five views; Classes shows one class with the days down the left, chosen like a grade', (t) async {
+  testWidgets('the owner has four views; Grades has the grades at the left and All with each class at the right, All at first', (t) async {
     await startShellTests(t);
     final s = await timetableSchool();
     session.user.put('tt:view${s.id}', null);
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: const Size(1280, 800));
-    for (final v in ['Full', 'Grades', 'Classes', 'Teacher', 'Subject']) {
+    for (final v in ['Full', 'Grades', 'Teachers', 'Subjects']) {
       expect(find.text(v), findsWidgets, reason: v);
     }
-    await t.tap(find.text('Classes').first);
+    expect(find.text('Classes'), findsNothing, reason: 'the Classes view is gone');
+    await t.tap(find.text('Grades').first);
     await t.pumpAndSettle();
-    expect(session.user.get('tt:view${s.id}'), 'classes');
-    // the classes are chosen as the grades are
-    for (final c in ['3 Red', '4 Blue', '4 Green', '4 Yellow']) {
-      expect(find.text(c), findsOneWidget, reason: c);
+    expect(session.user.get('tt:view${s.id}'), 'grades');
+    final grades = find.byKey(const ValueKey('tt-grades')), streams = find.byKey(const ValueKey('tt-streams'));
+    Finder inStreams(String x) => find.descendant(of: streams, matching: find.text(x));
+    // the first grade is Form 3 with one class: no class tabs; Form 4 has three
+    expect(streams, findsNothing);
+    await t.tap(find.descendant(of: grades, matching: find.text('Form 4')));
+    await t.pumpAndSettle();
+    // the grades at the left, the classes of the chosen grade at the right of the same line
+    expect(t.getTopLeft(grades).dy, closeTo(t.getTopLeft(streams).dy, 1));
+    expect(t.getTopRight(grades).dx, lessThan(t.getTopLeft(streams).dx));
+    expect(t.getTopRight(streams).dx, greaterThan(1280 - 40 - 4), reason: 'on the opposite side');
+    for (final c in ['All', 'Blue', 'Green', 'Yellow']) {
+      expect(inStreams(c), findsOneWidget, reason: c);
     }
-    expect(find.text('Wednesday'), findsOneWidget);
-    expect(find.text('Form 4'), findsNothing, reason: 'no bands in one class');
-    await t.tap(find.text('3 Red'));
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Blue')), findsWidgets, reason: 'All shows the grade with its classes');
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Green')), findsWidgets);
+    await t.tap(inStreams('Blue'));
     await t.pumpAndSettle();
-    expect(find.text('Wednesday'), findsOneWidget);
-    expect(find.text('ABC'), findsNothing, reason: 'Red has no joint lesson');
-    await t.tap(find.text('4 Blue'));
-    await t.pumpAndSettle();
+    expect(find.text('Wednesday'), findsOneWidget, reason: 'a class is its week, the days down the left');
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Green')), findsNothing);
     expect(find.text('ABC'), findsWidgets);
+    await t.tap(inStreams('All'));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Green')), findsWidgets);
+    // another grade: back to All
+    await t.tap(inStreams('Yellow'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: grades, matching: find.text('Form 3')));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Red')), findsWidgets);
+    expect(find.descendant(of: find.byType(TtGrid), matching: find.text('Yellow')), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -254,22 +272,22 @@ void main() {
     final s = holding(s0, [('slots', 'view', null)]);
     session.user.put('tt:view${s.id}', null);
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: const Size(1280, 800));
-    expect(find.byType(ExSelect<String>), findsOneWidget, reason: 'the teacher chooser is there: the Teacher view');
+    expect(find.byKey(const ValueKey('tt-filter-grade')), findsOneWidget, reason: 'the Teachers view has its filters');
     expect(find.text('English'), findsOneWidget, reason: 'their own lessons');
     expect(find.text('Mathematics'), findsNothing);
     // having chosen another view, that is kept
-    await t.tap(find.text('Classes').first);
+    await t.tap(find.text('Grades').first);
     await t.pumpAndSettle();
-    expect(find.byType(ExSelect<String>), findsNothing);
+    expect(find.byKey(const ValueKey('tt-filter-grade')), findsNothing);
     expect(t.takeException(), isNull);
   });
 
   for (final (label, size, text) in [('320 text 2', const Size(320, 640), 2.0), ('390', const Size(390, 844), 1.0), ('1024 text 2', const Size(1024, 700), 2.0), ('1280', const Size(1280, 800), 1.0), ('1920', const Size(1920, 1080), 1.0)]) {
-    testWidgets('all five views at $label: no overflow, with Edit on where there is Edit', (t) async {
+    testWidgets('all four views at $label: no overflow, with Edit on where there is Edit', (t) async {
       await startShellTests(t);
       final big = await bigSchool(grades: 2, perGrade: 6);
       final s = big.school;
-      for (final k in ['full', 'grades', 'classes', 'teacher', 'subject']) {
+      for (final k in ['full', 'grades', 'teacher', 'subject']) {
         session.user.put('tt:view${s.id}', k);
         await pumpPage(t, s, TimetablePage(key: ValueKey('$label$k'), id: big.id), size: size, text: text);
         expect(t.takeException(), isNull, reason: '$k at $label');

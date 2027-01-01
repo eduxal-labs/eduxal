@@ -40,7 +40,8 @@ void main() {
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)));
     expect(find.text('Full'), findsNothing, reason: 'no choice of views for someone who may only see their own');
     expect(find.text('Grades'), findsNothing);
-    expect(find.text('Subject'), findsNothing);
+    expect(find.text('Subjects'), findsNothing);
+    expect(find.text('Teachers'), findsNothing);
     expect(find.text('Ben Kiprop'), findsNothing);
     expect(find.text('Tina Wanjiru'), findsNothing);
     expect(t.takeException(), isNull);
@@ -51,7 +52,7 @@ void main() {
     final s = await timetableSchool();
     expect(mayReadWholeTimetable(s), isTrue);
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: const Size(1280, 800));
-    for (final v in ['Full', 'Grades', 'Teacher', 'Subject']) {
+    for (final v in ['Full', 'Grades', 'Teachers', 'Subjects']) {
       expect(find.text(v), findsWidgets, reason: v);
     }
     expect(t.takeException(), isNull);
@@ -63,7 +64,7 @@ void main() {
     session.user.put('tt:view${s.id}', null);
     session.user.put('tt:colour${s.id}', null);
     await pumpPage(t, s, TimetablePage(id: hexOf(Ids.tt)), size: const Size(1280, 800));
-    await t.tap(find.text('Subject').first);
+    await t.tap(find.text('Subjects').first);
     await t.pumpAndSettle();
     expect(session.user.get('tt:view${s.id}'), 'subject');
     // another time the page opens on that view

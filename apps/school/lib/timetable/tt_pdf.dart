@@ -24,6 +24,7 @@ import '../ui/pdf_preview.dart';
 import 'tt_arrange.dart';
 import 'tt_sheet.dart';
 import 'tt_data.dart';
+import 'tt_filter.dart';
 import 'tt_grid.dart' show TtMetrics, cellLines, lessonEdge, lessonTints;
 import 'tt_views.dart';
 
@@ -711,12 +712,16 @@ pw.LinearGradient _gradient(TtBook b, TtLesson l, TtViewKind kind) =>
 // ---------------------------------------------------------------------------------------------------------------------------------
 // What to print
 
-/// The sections to print for what the person chose. [all] puts every grade, class, teacher or subject on a page of its own.
-List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? grade, String? stream, String? teacher, String? subject, bool all = false, bool poster = false, int day = 0}) {
+/// The sections to print for what the person chose. [all] puts every grade, class, teacher or subject on a page of its own. A [filter] narrows
+/// what one section holds (a grade, class or day) and its heading says so; sets made with [all] are never narrowed.
+List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? grade, String? stream, String? teacher, String? subject, bool all = false, bool poster = false, int day = 0, TtFilter filter = TtFilter.none}) {
+  final f = all ? TtFilter.none : filter;
+  final onlyDay = TtFilter(day: f.day);
   switch (kind) {
     case TtViewKind.full:
-      if (poster) return [TtSection('Full timetable', fullLayout(b), kind, sheet: SheetKind.poster, day: day)];
-      return [TtSection('Full timetable', fullLayout(b), kind)];
+      final title = filteredTitle(b, 'Full timetable', onlyDay);
+      if (poster) return [TtSection(title, fullLayout(b, onlyDay: f.day), kind, sheet: SheetKind.poster, day: f.day ?? day)];
+      return [TtSection(title, fullLayout(b, onlyDay: f.day), kind)];
     case TtViewKind.grades:
       final gs = all
           ? b.grades
@@ -724,34 +729,37 @@ List<TtSection> sectionsToPrint(TtBook b, {required TtViewKind kind, String? gra
               for (final g in b.grades)
                 if (g.id == grade) g,
             ];
-      return [for (final g in gs) TtSection(g.name, gradeLayout(b, g.id), kind, sheet: poster ? SheetKind.poster : null, day: day)];
+      return [for (final g in gs) TtSection(filteredTitle(b, g.name, onlyDay), gradeLayout(b, g.id, onlyDay: f.day), kind, sheet: poster ? SheetKind.poster : null, day: f.day ?? day)];
     case TtViewKind.classes:
       final cs = all
-          ? b.classes()
+          ? b.classes(grade: grade)
           : [
               for (final c in b.classes())
                 if (c.id == stream) c,
             ];
-      return [for (final c in cs) TtSection(c.label, classLayout(b, c.id), kind, sheet: SheetKind.classSheet, ref: c.id)];
+      return [for (final c in cs) TtSection(filteredTitle(b, c.label, onlyDay), classLayout(b, c.id, day: f.day), kind, sheet: SheetKind.classSheet, ref: c.id)];
     case TtViewKind.teacher:
       final ts = all ? b.teachersWithLessons : [?teacher];
-      return [for (final t in ts) TtSection(b.teacherName(t), teacherLayout(b, t), kind, sheet: SheetKind.teacherSheet, ref: t)];
+      return [for (final t in ts) TtSection(filteredTitle(b, b.teacherName(t), f), teacherLayout(b, t, filter: f), kind, sheet: SheetKind.teacherSheet, ref: t)];
     case TtViewKind.subject:
       final ss = all ? b.subjectsWithLessons : [?subject];
-      return [for (final s in ss) TtSection(b.subjectName(s), subjectLayout(b, s), kind, sheet: SheetKind.subjectSheet, ref: s)];
+      return [for (final s in ss) TtSection(filteredTitle(b, b.subjectName(s), f), subjectLayout(b, s, filter: f), kind, sheet: SheetKind.subjectSheet, ref: s)];
   }
 }
 
 /// What the person chose in the preview.
 class TtPrintChoices {
-  TtPrintChoices({required this.kind, this.which, this.colour = false, this.a3 = false, this.sideways = true, this.days = 0, this.mine = false, this.poster = false, this.posterDay = 0});
+  TtPrintChoices({required this.kind, this.which, this.colour = false, this.a3 = false, this.sideways = true, this.days = 0, this.mine = false, this.poster = false, this.posterDay = 0, this.shown = true});
   TtViewKind kind;
+
+  /// Print what the screen shows, with its filters; false the whole set ([kind], [which]).
+  bool shown;
 
   /// The full or grade view printed as a wall poster, a page for each day ([posterDay] 0 every day, else the weekday) instead of the whole week.
   bool poster;
   int posterDay;
 
-  /// The grade, class, teacher or subject; null for all of them.
+  /// The grade, teacher or subject; null for all of them. For Grades a class sheet for each class is 'c:' and a grade's id, or 'c:*' for every class.
   String? which;
   bool colour, a3, sideways, mine;
 
@@ -761,8 +769,45 @@ class TtPrintChoices {
 
 String _fileName(String name, String view) => '$name-$view'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
 
-/// Opens the preview of what to print, with its choices (the paper, sideways or upright, colour or plain, which ones, how many days on a page);
-/// the pages change as the choices change. Print and Save are in the preview.
+/// The sections for the set chosen in the preview, apart from what is shown: every grade, every class of a grade, every teacher or subject.
+List<TtSection> sectionsOfSet(TtBook book, TtPrintChoices c) {
+  final w = c.which;
+  if (c.kind == TtViewKind.grades && w != null && w.startsWith('c:')) {
+    final g = w.substring(2);
+    return sectionsToPrint(book, kind: TtViewKind.classes, all: true, grade: g == '*' ? null : g);
+  }
+  return sectionsToPrint(
+    book,
+    kind: c.kind,
+    grade: w,
+    stream: w,
+    teacher: w,
+    subject: w,
+    all: w == null && c.kind != TtViewKind.full,
+    poster: c.poster && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades),
+    day: c.posterDay,
+  );
+}
+
+/// The sections of what the screen shows: the view with its grade, class, teacher, subject and day, as filtered.
+List<TtSection> sectionsShown(TtBook book, TtPrintChoices c, {String? grade, String? stream, String? teacher, String? subject, TtFilter filter = TtFilter.none}) {
+  final asClass = c.kind == TtViewKind.grades && stream != null;
+  return sectionsToPrint(
+    book,
+    kind: asClass ? TtViewKind.classes : c.kind,
+    grade: grade,
+    stream: stream,
+    teacher: teacher,
+    subject: subject,
+    poster: c.poster && !asClass && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades),
+    day: c.posterDay,
+    filter: filter,
+  );
+}
+
+/// Opens the preview of what to print, with its choices (the paper, sideways or upright, colour or plain, what is shown or the whole set, how many
+/// days on a page); the pages change as the choices change. Print and Save are in the preview. [filter] is the day (and, for a teacher or a
+/// subject, the grade and class) the screen is narrowed to: the paper is exactly that, and its heading says it.
 Future<void> printTimetable(
   BuildContext context,
   TtBook book, {
@@ -771,28 +816,25 @@ Future<void> printTimetable(
   String? stream,
   String? teacher,
   String? subject,
+  TtFilter filter = TtFilter.none,
   required String school,
   required bool whole,
   TtArrange arrange = TtArrange.auto,
 
-  /// What to print instead of the views (a student's week, or the lessons of a teacher who sees only their own).
+  /// What to print instead of the views (a student's week).
   List<TtSection>? sections,
 
   /// Plain black on white unless chosen otherwise.
   bool colour = false,
 }) {
-  final c = TtPrintChoices(
-    kind: kind,
-    colour: colour,
-    which: switch (kind) {
-      TtViewKind.full => null,
-      TtViewKind.grades => grade,
-      TtViewKind.classes => stream,
-      TtViewKind.teacher => teacher,
-      TtViewKind.subject => subject,
-    },
-  );
-  List<TtSection> pick() => sections ?? sectionsToPrint(book, kind: c.kind, grade: c.which, stream: c.which, teacher: c.which, subject: c.which, all: c.which == null && c.kind != TtViewKind.full, poster: c.poster && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades), day: c.posterDay);
+  final c = TtPrintChoices(kind: kind == TtViewKind.classes ? TtViewKind.grades : kind, colour: colour);
+  final isClass = kind == TtViewKind.grades && stream != null;
+  List<TtSection> pick() {
+    if (sections != null) return sections;
+    if (c.shown || !whole) return sectionsShown(book, c, grade: grade, stream: stream, teacher: teacher, subject: subject, filter: filter);
+    return sectionsOfSet(book, c);
+  }
+
   return openPdfPreview(
     context,
     title: 'Print the timetable',
@@ -807,15 +849,18 @@ Future<void> printTimetable(
       daysPerPage: c.days,
       arrange: c.mine ? arrange : TtArrange.auto,
     ),
-    options: (ctx) => _Choices(book: book, c: c, whole: whole && sections == null, hasMine: !arrange.isAuto),
+    options: (ctx) => _Choices(book: book, c: c, whole: whole && sections == null, hasMine: !arrange.isAuto, shownWords: sections == null ? [for (final s in pick()) s.title].take(1).join() : '', isClass: isClass, filtered: filter.day != null),
   );
 }
 
 class _Choices extends StatefulWidget {
-  const _Choices({required this.book, required this.c, required this.whole, required this.hasMine});
+  const _Choices({required this.book, required this.c, required this.whole, required this.hasMine, required this.shownWords, required this.isClass, required this.filtered});
   final TtBook book;
   final TtPrintChoices c;
-  final bool whole, hasMine;
+  final bool whole, hasMine, isClass, filtered;
+
+  /// The heading of what is shown, said under "As shown".
+  final String shownWords;
   @override
   State<_Choices> createState() => _ChoicesState();
 }
@@ -839,7 +884,11 @@ class _ChoicesState extends State<_Choices> {
       case TtViewKind.full:
         return const [];
       case TtViewKind.grades:
-        return [for (final g in b.grades) ExChoice(g.id, g.name)];
+        return [
+          for (final g in b.grades) ExChoice(g.id, '${g.name}, all classes together'),
+          ExChoice('c:*', 'Every class of the school, a page each'),
+          for (final g in b.grades) ExChoice('c:${g.id}', 'Every class of ${g.name}, a page each'),
+        ];
       case TtViewKind.classes:
         return [for (final s in b.classes()) ExChoice(s.id, s.label)];
       case TtViewKind.teacher:
@@ -850,74 +899,91 @@ class _ChoicesState extends State<_Choices> {
   }
 
   String get _all => switch (c.kind) {
-    TtViewKind.grades => 'All grades, a page each',
-    TtViewKind.classes => 'All classes, a page each',
-    TtViewKind.teacher => 'All teachers, a page each',
-    TtViewKind.subject => 'All subjects, a page each',
+    TtViewKind.grades => 'Every grade, a page each',
+    TtViewKind.classes => 'Every class, a page each',
+    TtViewKind.teacher => 'Every teacher, a page each',
+    TtViewKind.subject => 'Every subject, a page each',
     TtViewKind.full => '',
   };
+
+  /// Does the paper hold the table of days and classes (whole week, or a poster for each day) and not a sheet of one class, teacher or subject?
+  bool get _table {
+    if (c.shown || !widget.whole) return !widget.isClass && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades);
+    return (c.kind == TtViewKind.full || c.kind == TtViewKind.grades) && !(c.which ?? '').startsWith('c:');
+  }
 
   @override
   Widget build(BuildContext context) {
     final choices = _choices();
     final first = choices.isEmpty ? null : choices.first.value;
+    final h = isWide(context) ? 36.0 : 44.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.whole) ...[
-          _label('What'),
-          ExSelect<TtViewKind>(
-            label: 'What',
-            showLabel: false,
-            choices: const [
-              ExChoice(TtViewKind.full, 'Full timetable'),
-              ExChoice(TtViewKind.grades, 'Grades'),
-              ExChoice(TtViewKind.classes, 'Classes'),
-              ExChoice(TtViewKind.teacher, 'Teachers'),
-              ExChoice(TtViewKind.subject, 'Subjects'),
-            ],
-            value: c.kind,
-            onChanged: (k) => _set(() {
-              c.kind = k ?? c.kind;
-              c.which = null;
-            }),
-          ),
-          if (c.kind != TtViewKind.full) ...[
-            _label('Which'),
-            ExSelect<String>(
-              label: 'Which',
-              showLabel: false,
-              choices: [ExChoice<String>('*', _all), ...choices],
-              value: c.which ?? '*',
-              onChanged: (v) => _set(() => c.which = v == null || v == '*' ? null : v),
-            ),
+          _label('Print'),
+          Segments<bool>(key: const ValueKey('print-mode'), items: const [(true, 'As shown'), (false, 'The whole set')], value: c.shown, height: h, onChanged: (v) => _set(() => c.shown = v)),
+          if (c.shown && widget.shownWords.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(widget.shownWords, key: const ValueKey('print-words'), style: Ex.text(size: 13.5, color: kMuted)),
           ],
+          if (!c.shown) ...[
+            _label('What'),
+            ExSelect<TtViewKind>(
+              label: 'What',
+              showLabel: false,
+              choices: const [
+                ExChoice(TtViewKind.full, 'Full timetable'),
+                ExChoice(TtViewKind.grades, 'Grades and classes'),
+                ExChoice(TtViewKind.teacher, 'Teachers'),
+                ExChoice(TtViewKind.subject, 'Subjects'),
+              ],
+              value: c.kind,
+              onChanged: (k) => _set(() {
+                c.kind = k ?? c.kind;
+                c.which = null;
+              }),
+            ),
+            if (c.kind != TtViewKind.full) ...[
+              _label('Which'),
+              ExSelect<String>(
+                label: 'Which',
+                showLabel: false,
+                choices: [ExChoice<String>('*', _all), ...choices],
+                value: c.which ?? '*',
+                onChanged: (v) => _set(() => c.which = v == null || v == '*' ? null : v),
+              ),
+            ],
+          ],
+        ] else if (widget.shownWords.isNotEmpty) ...[
+          _label('Print'),
+          Text(widget.shownWords, key: const ValueKey('print-words'), style: Ex.text(size: 13.5, color: kMuted)),
         ],
         _label('Paper'),
-        Segments<bool>(items: const [(false, 'A4'), (true, 'A3')], value: c.a3, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.a3 = v)),
+        Segments<bool>(items: const [(false, 'A4'), (true, 'A3')], value: c.a3, height: h, onChanged: (v) => _set(() => c.a3 = v)),
         _label('Turn'),
-        Segments<bool>(items: const [(true, 'Sideways'), (false, 'Upright')], value: c.sideways, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.sideways = v)),
+        Segments<bool>(items: const [(true, 'Sideways'), (false, 'Upright')], value: c.sideways, height: h, onChanged: (v) => _set(() => c.sideways = v)),
         _label('Ink'),
-        Segments<bool>(items: const [(true, 'Colour'), (false, 'Plain')], value: c.colour, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.colour = v)),
-        if (c.kind == TtViewKind.full || c.kind == TtViewKind.grades) ...[
+        Segments<bool>(items: const [(true, 'Colour'), (false, 'Plain')], value: c.colour, height: h, onChanged: (v) => _set(() => c.colour = v)),
+        if (_table) ...[
           _label('Print as'),
-          Segments<bool>(items: const [(false, 'Whole week'), (true, 'Poster by day')], value: c.poster, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.poster = v)),
+          Segments<bool>(items: const [(false, 'Whole week'), (true, 'Poster by day')], value: c.poster, height: h, onChanged: (v) => _set(() => c.poster = v)),
         ],
-        if (c.poster && (c.kind == TtViewKind.full || c.kind == TtViewKind.grades)) ...[
+        if (_table && c.poster && !(c.shown && widget.filtered)) ...[
           _label('Day'),
           Segments<int>(
             items: [(0, 'All days'), for (final d in widget.book.days) (d, dayNames[d - 1].substring(0, 3))],
             value: c.posterDay,
-            height: isWide(context) ? 36 : 44,
+            height: h,
             onChanged: (v) => _set(() => c.posterDay = v),
           ),
-        ] else if (c.kind == TtViewKind.full || c.kind == TtViewKind.grades) ...[
+        ] else if (_table && !c.poster) ...[
           _label('Days on a page'),
-          Segments<int>(items: const [(0, 'All'), (1, '1'), (2, '2'), (3, '3')], value: c.days, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.days = v)),
+          Segments<int>(items: const [(0, 'All'), (1, '1'), (2, '2'), (3, '3')], value: c.days, height: h, onChanged: (v) => _set(() => c.days = v)),
         ],
         if (widget.hasMine) ...[
           _label('Sizes'),
-          Segments<bool>(items: const [(false, 'Made to fit'), (true, 'My sizes')], value: c.mine, height: isWide(context) ? 36 : 44, onChanged: (v) => _set(() => c.mine = v)),
+          Segments<bool>(items: const [(false, 'Made to fit'), (true, 'My sizes')], value: c.mine, height: h, onChanged: (v) => _set(() => c.mine = v)),
         ],
         if (first == null && c.kind != TtViewKind.full) const SizedBox.shrink(),
       ],

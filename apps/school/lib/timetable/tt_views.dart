@@ -4,6 +4,7 @@
 
 import '../data/days.dart';
 import 'tt_data.dart';
+import 'tt_filter.dart';
 
 enum TtViewKind { full, grades, classes, teacher, subject }
 
@@ -53,7 +54,7 @@ String dayLabel(int day) => dayNames[day - 1];
 /// day ([onlyDay]) at a time.
 TtLayout fullLayout(TtBook b, {int? onlyDay}) => _banded(b, b.classes(), onlyDay, null);
 
-/// One grade: its days, and inside each day the grade's band and its classes.
+/// One grade: its days (or only [onlyDay]), and inside each day the grade's band and its classes.
 TtLayout gradeLayout(TtBook b, String grade, {int? onlyDay}) => _banded(b, b.classes(grade: grade), onlyDay, grade);
 
 TtLayout _banded(TtBook b, List<TtStream> classes, int? onlyDay, String? grade) {
@@ -100,42 +101,43 @@ TtLayout _banded(TtBook b, List<TtStream> classes, int? onlyDay, String? grade) 
   );
 }
 
-/// One teacher's week, a row for each day.
-TtLayout teacherLayout(TtBook b, String teacher) => _byDay(b, [
+/// One teacher's week, a row for each day; [filter] keeps only a grade, a class or a day of it.
+TtLayout teacherLayout(TtBook b, String teacher, {TtFilter filter = TtFilter.none}) => _byDay(b, [
   for (final l in b.lessons)
-    if (l.teachers.contains(teacher)) l,
-]);
+    if (l.teachers.contains(teacher) && filter.keeps(b, l)) l,
+], day: filter.day);
 
-/// One class's week, a row for each day (a student's too: the book is loaded for that student, so only what they take is in it).
-TtLayout classLayout(TtBook b, String stream) => _byDay(b, [
+/// One class's week, a row for each day (a student's too: the book is loaded for that student, so only what they take is in it). [day] keeps one day.
+TtLayout classLayout(TtBook b, String stream, {int? day}) => _byDay(b, [
   for (final l in b.lessons)
-    if (l.streams.contains(stream)) l,
-], stream: stream);
+    if (l.streams.contains(stream) && (day == null || l.day == day)) l,
+], stream: stream, day: day);
 
 TtLayout studentLayout(TtBook b, String stream) => classLayout(b, stream);
 
-/// One subject's week, a row for each day.
-TtLayout subjectLayout(TtBook b, String subject) => _byDay(b, [
+/// One subject's week, a row for each day; [filter] keeps only a grade, a class or a day of it.
+TtLayout subjectLayout(TtBook b, String subject, {TtFilter filter = TtFilter.none}) => _byDay(b, [
   for (final l in b.lessons)
-    if (l.subjects.contains(subject)) l,
-]);
+    if (l.subjects.contains(subject) && filter.keeps(b, l)) l,
+], day: filter.day);
 
-/// Days down the left, the lessons of a set along the top.
-TtLayout _byDay(TtBook b, List<TtLesson> mine, {String? stream}) {
+/// Days down the left, the lessons of a set along the top. With a [day] only that day's row.
+TtLayout _byDay(TtBook b, List<TtLesson> mine, {String? stream, int? day}) {
   final rows = [
     for (final d in b.days)
-      TtRow(
-        labels: [dayLabel(d)],
-        lessons: [
-          for (final l in mine)
-            if (l.day == d) l,
-        ],
-        day: d,
-        stream: stream,
-        firstOfDay: true,
-        firstOfGroup: true,
-        has: stream == null ? null : b.intervalsOf(stream, d),
-      ),
+      if (day == null || d == day)
+        TtRow(
+          labels: [dayLabel(d)],
+          lessons: [
+            for (final l in mine)
+              if (l.day == d) l,
+          ],
+          day: d,
+          stream: stream,
+          firstOfDay: true,
+          firstOfGroup: true,
+          has: stream == null ? null : b.intervalsOf(stream, d),
+        ),
   ];
   return TtLayout(cols: b.columns(mine, [for (final l in mine) ...l.streams]), rows: rows, leftTitles: const ['Day']);
 }

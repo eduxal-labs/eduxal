@@ -33,7 +33,7 @@ void main() {
         expect(find.byType(TimetablePage), findsOneWidget);
         final page = find.byType(TimetablePage);
         Finder on(Finder f) => find.descendant(of: page, matching: f);
-        for (final v in ['Full', 'Grades', 'Teacher', 'Subject']) {
+        for (final v in ['Full', 'Grades', 'Teachers', 'Subjects']) {
           expect(on(find.text(v)), findsWidgets, reason: v);
         }
         expect(on(find.byType(TtGrid)), findsOneWidget);
