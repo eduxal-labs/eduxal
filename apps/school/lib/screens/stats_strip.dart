@@ -59,9 +59,11 @@ class StatsStrip extends StatelessWidget {
             )
           : ListView(
               scrollDirection: Axis.horizontal,
+              // a dozen small cells: all are built, so each is there for a screen reader and a search
+              cacheExtent: 2000,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
-                if (lead != null) SizedBox(width: 204 * grow, child: lead),
+                if (lead != null) SizedBox(width: 168 * grow, child: lead),
                 Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: charts)),
                 for (final c in cells) SizedBox(width: 118 * grow, child: c),
               ],

@@ -336,7 +336,7 @@ class OverviewTab extends StatelessWidget {
     final left = <Widget>[
       NeedsAttention(attention),
       ?health,
-      KeyFacts(facts),
+      Padding(padding: EdgeInsets.only(top: health == null ? 0 : 14), child: KeyFacts(facts)),
       ?absences,
       ?house,
       recordsOfStudent(context, student),

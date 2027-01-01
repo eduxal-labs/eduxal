@@ -7,7 +7,7 @@ import 'package:eduxal_school/screens/grades.dart';
 import 'package:eduxal_school/screens/student_page.dart';
 import 'package:eduxal_school/data/ids.dart';
 import 'package:eduxal_school/ui/kit.dart' show forgetOpenDialogs;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show SizedBox, Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/class_pages_school.dart';
@@ -44,6 +44,7 @@ void main() {
       classTabMemory[stream] = 'exams';
       await shoot(t, s, GradePage(grade: grade, year: year, stream: stream), size, 'grade-class-exams-$label');
       classTabMemory.clear();
+      await shoot(t, s, const SizedBox(), size, 'none', write: false);
       await shoot(t, s, GradePage(grade: grade, year: year), size, 'grade-all-$label');
       classTabMemory.clear();
       classTabMemory[stream] = 'exams';
