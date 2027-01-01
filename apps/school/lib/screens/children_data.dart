@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:intl/intl.dart';
 
 import '../data/days.dart';
+import '../data/grading.dart' show BandColours;
 import '../data/db.dart';
 import '../data/takes.dart';
 import '../exams/types_data.dart' show markText;
@@ -297,12 +298,15 @@ List<Answer> answersOf(Db db, Kid k, String item) => [
 ];
 
 class Report {
-  Report(this.id, this.title, this.term, this.mean, this.band, this.rank, this.cohort, this.comment, this.remark, this.published, this.updated, this.stream, {this.exam, this.type = 1, this.student});
+  Report(this.id, this.title, this.term, this.mean, this.band, this.rank, this.cohort, this.comment, this.remark, this.published, this.updated, this.stream, {this.exam, this.type = 1, this.student, this.bandSwatch});
   final String id;
   final String title;
   final String term;
   final int? mean;
   final String band;
+
+  /// The swatch the grade is shown in (always the same for a grade of the scale), or null without a grade.
+  final int? bandSwatch;
   final int? rank;
   final int? cohort;
   final String? comment;
@@ -337,7 +341,9 @@ String ordinal(int n) {
 }
 
 /// Published reports, newest first.
-List<Report> reportsOf(Db db, Kid k) => [
+List<Report> reportsOf(Db db, Kid k) {
+  final colours = BandColours(db);
+  return [
   for (final r in db.select(
     '''
     SELECT r.*, e.name AS ename, e.type AS etype, t.name AS tname, b.label AS blabel
@@ -362,15 +368,20 @@ List<Report> reportsOf(Db db, Kid k) => [
       exam: r['exam'] == null ? null : hexOf(r['exam']),
       type: (r['etype'] as int?) ?? 1,
       student: hexOf(r['student']),
+      bandSwatch: colours.of(grade: colours.gradeOfStream(r['stream']), label: r['blabel'] as String?, band: r['band']),
     ),
-];
+  ];
+}
 
 /// "Opener exam" -> "Opener report".
 String _reportName(String exam) => exam.toLowerCase().endsWith(' exam') ? '${exam.substring(0, exam.length - 5)} report' : '$exam report';
 
 class ReportLine {
-  ReportLine(this.subject, this.score, this.band, this.comment, this.teacher, {this.subjectId = ''});
+  ReportLine(this.subject, this.score, this.band, this.comment, this.teacher, {this.subjectId = '', this.swatch});
   final String subjectId;
+
+  /// The swatch the grade is shown in, or null without a grade.
+  final int? swatch;
   final String subject;
   final int? score;
   final String band;
@@ -378,10 +389,13 @@ class ReportLine {
   final String teacher;
 }
 
-List<ReportLine> linesOf(Db db, String report) => [
+List<ReportLine> linesOf(Db db, String report) {
+  final colours = BandColours(db);
+  final grade = colours.gradeOfStream(db.value('SELECT stream FROM reports WHERE id = ?', [bytesOf(report)]));
+  return [
   for (final r in db.select(
     '''
-    SELECT sub.name AS subject, l.subject AS sid, l.score, b.label AS band, l.comment, u.name AS teacher
+    SELECT sub.name AS subject, l.subject AS sid, l.band AS bid, l.score, b.label AS band, l.comment, u.name AS teacher
     FROM lines l LEFT JOIN subjects sub ON sub.id = l.subject LEFT JOIN (SELECT id, label FROM bands UNION ALL SELECT id, label FROM school_bands) b ON b.id = l.band LEFT JOIN users u ON u.id = l.teacher
     WHERE l.report = ? ORDER BY sub.position, sub.name''',
     [bytesOf(report)],
@@ -393,8 +407,10 @@ List<ReportLine> linesOf(Db db, String report) => [
       (r['comment'] as String?) ?? '',
       (r['teacher'] as String?) ?? '',
       subjectId: r['sid'] == null ? '' : hexOf(r['sid']),
+      swatch: colours.of(grade: grade, subject: r['sid'] == null ? null : hexOf(r['sid']), label: r['band'] as String?, band: r['bid']),
     ),
-];
+  ];
+}
 
 // ---------- fees ----------
 

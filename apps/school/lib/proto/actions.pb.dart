@@ -20232,12 +20232,14 @@ class SettingsGrading_RowsItem extends $pb.GeneratedMessage {
     $fixnum.Int64? min,
     $fixnum.Int64? max,
     $fixnum.Int64? points,
+    $fixnum.Int64? colour,
   }) {
     final result = SettingsGrading_RowsItem._();
     if (label != null) result.label = label;
     if (min != null) result.min = min;
     if (max != null) result.max = max;
     if (points != null) result.points = points;
+    if (colour != null) result.colour = colour;
     return result;
   }
 
@@ -20261,6 +20263,8 @@ class SettingsGrading_RowsItem extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'max', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'points', $pb.PbFieldType.OS6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'colour', $pb.PbFieldType.OS6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
@@ -20324,6 +20328,15 @@ class SettingsGrading_RowsItem extends $pb.GeneratedMessage {
   $core.bool hasPoints() => $_has(3);
   @$pb.TagNumber(4)
   void clearPoints() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get colour => $_getI64(4);
+  @$pb.TagNumber(5)
+  set colour($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasColour() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearColour() => $_clearField(5);
 }
 
 class SettingsGrading extends $pb.GeneratedMessage {

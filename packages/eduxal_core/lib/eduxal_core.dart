@@ -11,6 +11,7 @@ export 'src/format.dart';
 export 'src/icons.dart';
 export 'src/school_kind.dart';
 export 'src/swatches.dart';
+export 'src/grade_colours.dart';
 export 'package:lucide_icons_flutter/lucide_icons.dart' show LucideIcons;
 export 'src/theme.dart';
 export 'src/widgets/basics.dart';

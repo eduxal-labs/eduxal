@@ -101,8 +101,8 @@ Dataset loadDataset(Db db) {
 
   // the scales: bands by curriculum
   final bandsBy = <String, List<Band>>{};
-  for (final r in rows('SELECT ${_h('id')}, ${_h('curriculum')}, ${_hn('subject')}, label, min, max, points, position FROM bands ORDER BY position')) {
-    (bandsBy[_s(r[1])] ??= []).add(Band(_s(r[0]), _s(r[3]), _i(r[4]), _i(r[5]), _i(r[6]), _i(r[7]), r[2] == null ? null : _s(r[2])));
+  for (final r in rows('SELECT ${_h('id')}, ${_h('curriculum')}, ${_hn('subject')}, label, min, max, points, position, colour FROM bands ORDER BY position')) {
+    (bandsBy[_s(r[1])] ??= []).add(Band(_s(r[0]), _s(r[3]), _i(r[4]), _i(r[5]), _i(r[6]), _i(r[7]), r[2] == null ? null : _s(r[2]), r[8] as int?));
   }
   final scales = <String, Scale>{};
   for (final r in rows('SELECT ${_h('id')}, ranking FROM curriculums')) {
@@ -111,7 +111,7 @@ Dataset loadDataset(Db db) {
   // a grade the school has its own grading for is graded by it
   if (has('school_bands')) {
     scales.addAll(schoolScales(
-      rows('SELECT ${_h('grade')}, ${_hn('subject')}, ${_h('id')}, label, min, max, points, position FROM school_bands WHERE retired IS NULL ORDER BY position'),
+      rows('SELECT ${_h('grade')}, ${_hn('subject')}, ${_h('id')}, label, min, max, points, position, colour FROM school_bands WHERE retired IS NULL ORDER BY position'),
       scales,
       {for (final g in grades) g.id: g.curriculum},
     ));

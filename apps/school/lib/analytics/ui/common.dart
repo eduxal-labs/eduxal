@@ -221,9 +221,8 @@ class BandKey extends StatelessWidget {
   final String? subject;
   @override
   Widget build(BuildContext context) {
-    final v = Viz.of(context);
     final bands = scale.ordered(subject);
-    return StackKey([for (var i = 0; i < bands.length; i++) ('${bands[i].label} ${bandRange(scale, bands[i])}', v.band(i, bands.length))]);
+    return StackKey([for (final b in bands) ('${b.label} ${bandRange(scale, b)}', swatch(scale.swatchOf(b)))]);
   }
 }
 
@@ -235,9 +234,9 @@ String bandRange(Scale s, Band b) {
 }
 
 /// The parts of a stacked bar for the grades of a set of students.
-List<StackPart> bandParts(Viz v, Scale scale, Map<String, int> counts) {
+List<StackPart> bandParts(Scale scale, Map<String, int> counts) {
   final bands = scale.ordered();
-  return [for (var i = 0; i < bands.length; i++) StackPart(bands[i].label, counts[bands[i].id] ?? 0, v.band(i, bands.length))];
+  return [for (final b in bands) StackPart(b.label, counts[b.id] ?? 0, swatch(scale.swatchOf(b)))];
 }
 
 /// A line of small words under a chart.

@@ -14,11 +14,14 @@ import '../../ui/charts.dart';
 
 /// One small figure of the strip: the value large, its name under it; a tap says what it is made of.
 class _Cell extends StatelessWidget {
-  const _Cell(this.label, this.value, {this.note, this.fig});
+  const _Cell(this.label, this.value, {this.note, this.fig, this.gradeSwatch});
   final String label;
   final String value;
   final String? note;
   final Fig? fig;
+
+  /// The value is a grade, shown in this swatch.
+  final int? gradeSwatch;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +32,7 @@ class _Cell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, maxLines: 1, style: Ex.heading(size: 22, color: v.ink))),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: gradeSwatch == null ? Text(value, maxLines: 1, style: Ex.heading(size: 22, color: v.ink)) : GradeChip(value, swatchNumber: gradeSwatch, fontSize: 20)),
           Text(label, maxLines: 2, style: Ex.text(size: 12.5, weight: FontWeight.w600, color: v.muted)),
           if (note != null) Text(note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ex.text(size: 11.5, color: v.muted, height: 1.3)),
         ],
@@ -75,7 +78,7 @@ class FigureStrip extends StatelessWidget {
         ]),
       ),
       _Cell('Mean', mean, fig: Fig('Mean', mean, ['The mean of the ${students(c.stat.n)}\'s means.', 'A student\'s mean is the mean of their subjects, each as a percent.'])),
-      _Cell('Mean grade', c.meanBand?.label ?? '—', fig: Fig('Mean grade', c.meanBand?.label ?? '—', ['The grade of the mean, $mean, on the scale of the curriculum.'])),
+      _Cell('Mean grade', c.meanBand?.label ?? '—', gradeSwatch: c.meanBand == null ? null : c.g.scale.swatchOf(c.meanBand!), fig: Fig('Mean grade', c.meanBand?.label ?? '—', ['The grade of the mean, $mean, on the scale of the curriculum.'])),
       _Cell(
         'Passed',
         c.passRate == null ? '—' : '${(c.passRate! * 100).round()}%',
@@ -164,7 +167,7 @@ class SpreadBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StackRow(label: 'Grades of the students', parts: bandParts(v, c.g.scale, c.bands)),
+          StackRow(label: 'Grades of the students', parts: bandParts(c.g.scale, c.bands)),
           if (subs.isNotEmpty) ...[
             const SizedBox(height: 10),
             LayoutBuilder(

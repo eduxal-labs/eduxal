@@ -1976,6 +1976,7 @@ message SettingsGrading {
     sint64 min = 2;
     sint64 max = 3;
     sint64 points = 4;
+    optional sint64 colour = 5;
   }
   repeated RowsItem rows = 3;
 }

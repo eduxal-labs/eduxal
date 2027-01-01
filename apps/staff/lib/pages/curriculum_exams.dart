@@ -309,6 +309,12 @@ class GradingScaleState extends State<GradingScale> {
     }
   }
 
+  /// The grades of the scale shown, best first, with the swatch each one is shown in (the chosen one, or the one its place suggests).
+  List<int> get _swatches {
+    final rows = listOf(_data?['items']);
+    return gradeSwatches([for (final r in rows) r.str('label')], [for (final r in rows) r.n('colour')]);
+  }
+
   List<FieldSpec> _fields([Json? b]) => [
     FieldSpec('label', 'Label', required: true, max: 20, placeholder: 'A-', value: b?.str('label') ?? ''),
     FieldSpec('min', 'From %', required: true, placeholder: '75', value: b == null ? '' : pct(b.i('min'))),
@@ -322,13 +328,33 @@ class GradingScaleState extends State<GradingScale> {
       value: b == null ? '' : '${b.i('points')}',
       hint: 'Used for mean grades.',
     ),
+    FieldSpec(
+      'colour',
+      'Colour',
+      value: b?.n('colour')?.toString(),
+      custom: (context, value, onChanged) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const FieldLabel('Colour'),
+          SwatchGrid(value: int.tryParse(value ?? ''), onPicked: (i) => onChanged('$i')),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: Hint(value == null ? 'Not chosen: the colour comes from the grade\'s place in the scale.' : 'Schools and reports show this grade in this colour.')),
+              if (value != null) TextButton(onPressed: () => onChanged(null), child: const Text('No colour')),
+            ],
+          ),
+        ],
+      ),
+    ),
   ];
 
   Json _body(Values v) {
     final lo = hundredths(v.text('min')), hi = hundredths(v.text('max')), pts = int.tryParse(v.text('points') ?? '');
     if (lo == null || hi == null) throw 'From and To are percentages, such as 75 and 79.99.';
     if (pts == null) throw 'Points is a whole number.';
-    return {'label': v.text('label'), 'min': lo, 'max': hi, 'points': pts};
+    // Left empty the colour is cleared (null); a grade never asked to have one is not given one.
+    return {'label': v.text('label'), 'min': lo, 'max': hi, 'points': pts, 'colour': int.tryParse(v.text('colour') ?? '')};
   }
 
   Future<void> add() => openForm(
@@ -339,6 +365,7 @@ class GradingScaleState extends State<GradingScale> {
     onSubmit: (v) async {
       final rows = listOf(_data?['items']);
       final b = _body(v);
+      if (b['colour'] == null) b.remove('colour');
       // Best first: it goes above the first grade with a lower top score.
       final at = rows.indexWhere((r) => r.i('max') < (b['max'] as int));
       await api.addBand(widget.level, widget.id, {...b, if (at >= 0) 'position': rows[at].i('position')});
@@ -370,6 +397,26 @@ class GradingScaleState extends State<GradingScale> {
       _load();
     },
   );
+
+  /// Every grade of the scale gets the colour its place suggests (best green, worst red); colours that were chosen are replaced.
+  Future<void> _suggest() {
+    final rows = listOf(_data?['items']);
+    final colours = suggestedGradeColours([for (final r in rows) r.str('label')]);
+    return confirmAction(
+      context,
+      title: 'Suggested colours?',
+      body: 'Every grade gets the colour its place in the scale suggests, from green for the best to red for the lowest. Colours chosen before are replaced.',
+      action: 'Use them',
+      danger: false,
+      run: () async {
+        await api.putBands(widget.level, widget.id, [
+          for (final (i, r) in rows.indexed) {'label': r.str('label'), 'min': r.i('min'), 'max': r.i('max'), 'points': r.i('points'), 'colour': colours[i]},
+        ]);
+        toast('Colours set');
+        _load();
+      },
+    );
+  }
 
   /// Own scale <-> the curriculum's (Geek's subjects that grade differently).
   Future<void> _change() {
@@ -409,6 +456,7 @@ class GradingScaleState extends State<GradingScale> {
     final cur = d.s('curriculum_name');
     final canChange = _subject && (_own ? _may('delete') : _may('add'));
     final editable = _own;
+    final swatches = _swatches;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -437,21 +485,27 @@ class GradingScaleState extends State<GradingScale> {
                 : null,
           )
         else ...[
-          Caps('Grades · ${rows.length}'),
-          Group(children: [for (final b in rows) _row(b, editable)]),
+          Row(
+            children: [
+              Expanded(child: Caps('Grades · ${rows.length}')),
+              if (editable && _may('edit')) Tip(icon: LucideIcons.palette, label: 'Colours', hint: 'Suggested colours', onPressed: _suggest),
+            ],
+          ),
+          Group(children: [for (final (i, b) in rows.indexed) _row(b, editable, swatches[i])]),
         ],
       ],
     );
   }
 
-  Widget _row(Json b, bool editable) {
+  Widget _row(Json b, bool editable, int swatch) {
     final tips = [
       if (editable && _may('edit')) Tip(icon: Icons.edit_outlined, label: 'Edit', onPressed: () => _edit(b)),
       if (editable && _may('delete')) Tip(icon: LucideIcons.trash2, label: 'Remove', danger: true, onPressed: () => _remove(b)),
     ];
     return LineTile(
-      title: Text(b.str('label')),
-      subtitle: Text(bandLine(b)),
+      leading: ConstrainedBox(constraints: const BoxConstraints(minWidth: 56), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: GradeChip(b.str('label'), swatchNumber: swatch))),
+      title: Text(bandLine(b)),
+      subtitle: b.n('colour') == null ? const Text('Colour from its place in the scale') : null,
       trailing: tips.isEmpty ? null : MoreTips(tips: tips, small: true),
       onTap: editable && _may('edit') ? () => _edit(b) : null,
     );

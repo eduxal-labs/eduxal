@@ -29,15 +29,18 @@ class StudentExams extends StatefulWidget {
 }
 
 class _Line {
-  _Line(this.exam, this.term, this.total, this.possible, this.mean, this.grade, this.position, this.of, this.subjects);
+  _Line(this.exam, this.term, this.total, this.possible, this.mean, this.grade, this.gradeSwatch, this.position, this.of, this.subjects);
   final AExam exam;
   final ATerm? term;
   final int? total, possible, mean;
   final String? grade;
+
+  /// The swatch the grade is shown in.
+  final int? gradeSwatch;
   final int? position, of;
 
-  /// name, shown mark, grade
-  final List<(String, String, String?)> subjects;
+  /// name, shown mark, grade, the swatch of the grade
+  final List<(String, String, String?, int?)> subjects;
 }
 
 class _StudentExamsState extends State<StudentExams> {
@@ -76,8 +79,9 @@ class _StudentExamsState extends State<StudentExams> {
     final id = widget.student;
     if (reach.ownChild(id) && !reach.staff) {
       for (final p in familyHistory(ds, id)) {
-        out.add(_Line(p.exam, ds.term(p.exam.term), null, null, p.mean, p.bandLabel, p.rank, p.rank == null ? null : p.cohort, [
-          for (final e in p.subjects.entries) (p.names[e.key] ?? e.key, pc(e.value), p.subjectBands[e.key]),
+        final scale = ds.scaleOf(p.grade.id);
+        out.add(_Line(p.exam, ds.term(p.exam.term), null, null, p.mean, p.bandLabel, scale.swatchByLabel(p.bandLabel), p.rank, p.rank == null ? null : p.cohort, [
+          for (final e in p.subjects.entries) (p.names[e.key] ?? e.key, pc(e.value), p.subjectBands[e.key], scale.swatchByLabel(p.subjectBands[e.key])),
         ]..sort((a, b) => a.$1.compareTo(b.$1))));
       }
     } else if (reach.staff) {
@@ -91,10 +95,10 @@ class _StudentExamsState extends State<StudentExams> {
         final lines = [for (final l in e.lines.entries) if (whole || only!.contains(l.key)) l];
         final sub = [
           for (final l in lines)
-            (ds.subject(l.key)?.name ?? '', _mark(g.subjects[l.key]?.outOf, l.value), l.value.band?.label),
+            (ds.subject(l.key)?.name ?? '', _mark(g.subjects[l.key]?.outOf, l.value), l.value.band?.label, l.value.band == null ? null : g.scale.swatchOf(l.value.band!)),
         ]..sort((a, b) => a.$1.compareTo(b.$1));
         final t = whole ? totalOf(g, e) : (total: null, possible: null);
-        out.add(_Line(p.exam, ds.term(p.exam.term), t.total, t.possible, whole ? e.mean : null, whole ? e.band?.label : null, whole ? e.rank : null, whole && e.rank != null ? e.cohort : null, sub));
+        out.add(_Line(p.exam, ds.term(p.exam.term), t.total, t.possible, whole ? e.mean : null, whole ? e.band?.label : null, whole && e.band != null ? g.scale.swatchOf(e.band!) : null, whole ? e.rank : null, whole && e.rank != null ? e.cohort : null, sub));
       }
     } else {
       denied = true;
@@ -176,7 +180,8 @@ class _ExamRowState extends State<_ExamRow> {
                           ],
                         ),
                       ),
-                      if (l.grade != null) Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: v.scale(0.25), borderRadius: BorderRadius.circular(8)), child: Text(l.grade!, style: Ex.text(size: 14, weight: FontWeight.w700, color: v.ink))),
+                      if (l.grade != null) GradeChip(l.grade!, swatchNumber: l.gradeSwatch),
+                      if (l.grade != null) const SizedBox(width: 4),
                       if (l.subjects.isNotEmpty) Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: v.muted),
                     ],
                   ),
@@ -197,7 +202,7 @@ class _ExamRowState extends State<_ExamRow> {
                         children: [
                           Expanded(child: Text(s.$1, style: Ex.text(size: 14, color: v.ink))),
                           Text(s.$2, style: Ex.text(size: 14, weight: FontWeight.w600, color: v.ink)),
-                          SizedBox(width: 40, child: Text(s.$3 ?? '', textAlign: TextAlign.right, style: Ex.text(size: 13, weight: FontWeight.w700, color: v.muted))),
+                          SizedBox(width: 56, child: s.$3 == null ? null : Align(alignment: Alignment.centerRight, child: GradeChip(s.$3!, swatchNumber: s.$4, small: true))),
                         ],
                       ),
                     ),

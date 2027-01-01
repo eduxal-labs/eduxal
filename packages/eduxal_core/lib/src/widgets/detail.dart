@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../format.dart';
 import '../theme.dart';
+import '../grade_colours.dart';
 import 'basics.dart';
 
 /// Who or what the page is about: picture, name (the biggest text), one plain subtitle line, status chips.
@@ -278,9 +279,12 @@ class _MoreCaptioned extends StatelessWidget {
 
 /// One fact a person comes to the page for: a big value over a small label.
 class KeyFact {
-  const KeyFact(this.label, this.value, {this.tone, this.onTap});
+  const KeyFact(this.label, this.value, {this.tone, this.onTap, this.gradeSwatch});
   final String label;
   final String value;
+
+  /// The value is a grade (A-, EE1) and is shown in this swatch, as a chip.
+  final int? gradeSwatch;
 
   /// Colours the value when it is a problem (bad) or waiting (wait).
   final Tone? tone;
@@ -319,11 +323,13 @@ class KeyFacts extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    f.value,
-                    maxLines: 1,
-                    style: Ex.heading(size: 18, weight: FontWeight.w700).copyWith(color: color),
-                  ),
+                  child: f.gradeSwatch != null
+                      ? GradeChip(f.value, swatchNumber: f.gradeSwatch, fontSize: 17)
+                      : Text(
+                          f.value,
+                          maxLines: 1,
+                          style: Ex.heading(size: 18, weight: FontWeight.w700).copyWith(color: color),
+                        ),
                 ),
                 const SizedBox(height: 2),
                 Text(

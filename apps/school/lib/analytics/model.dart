@@ -6,6 +6,8 @@
 
 import 'dart:math' as math;
 
+import 'package:eduxal_core/eduxal_core.dart' show gradeSwatches;
+
 /// Rounds like the school's server does (half goes up).
 int roundUp(double x) => (x + 0.5).floor();
 
@@ -14,7 +16,7 @@ int paperPercent(int score, int marks) => marks > 0 ? roundUp(score * 10000 / ma
 
 /// One grade of a curriculum's scale.
 class Band {
-  const Band(this.id, this.label, this.min, this.max, this.points, this.position, [this.subject]);
+  const Band(this.id, this.label, this.min, this.max, this.points, this.position, [this.subject, this.colour]);
   final String id;
   final String label;
   final int min;
@@ -24,6 +26,9 @@ class Band {
 
   /// Set when this scale is only for one subject.
   final String? subject;
+
+  /// The swatch (0 to 47) chosen for this grade, or null: its colour is worked out from its place in the scale ([Scale.swatchOf]).
+  final int? colour;
 }
 
 /// The grades a curriculum gives, and whether it ranks students.
@@ -94,6 +99,36 @@ class Scale {
 
   /// The bands of the scale from best to lowest.
   List<Band> ordered([String? subject]) => [..._of(subject)]..sort((a, b) => b.min.compareTo(a.min));
+
+  late final Map<String, int> _swatches = _workOutSwatches();
+
+  Map<String, int> _workOutSwatches() {
+    final out = <String, int>{};
+    for (final subject in {null, for (final b in bands) b.subject}) {
+      final list = ordered(subject);
+      final s = gradeSwatches([for (final b in list) b.label], [for (final b in list) b.colour]);
+      for (var i = 0; i < list.length; i++) {
+        out[list[i].id] = s[i];
+      }
+    }
+    return out;
+  }
+
+  /// The swatch a grade of this scale is shown in, always the same: the one chosen for it, or else the one its place in the scale gives.
+  int swatchOf(Band b) => _swatches[b.id] ?? 0;
+
+  /// The swatch of the grade written [label] on the scale that grades [subject] (the overall scale when it has none of its own), or null when no scale has such a grade.
+  int? swatchByLabel(String? label, [String? subject]) {
+    if (label == null) return null;
+    for (final b in _of(subject)) {
+      if (b.label == label) return swatchOf(b);
+    }
+    // not on that scale (a family's card names the grade, not the subject): the same word on any other scale of the curriculum
+    for (final b in bands) {
+      if (b.label == label) return swatchOf(b);
+    }
+    return null;
+  }
 }
 
 /// What a set of scores looks like. All in hundredths of a percent.

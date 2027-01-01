@@ -2,6 +2,8 @@
 // the grade's overall grade). Scores are hundredths of a percent, 0 to 10000. The same rules as the school's, so what is shown is what the school
 // works out. A report keeps the id of the band its grade came from, and that id is in one table or the other: [bandLabels] looks in both.
 
+import 'package:eduxal_core/eduxal_core.dart' show GradeColours;
+
 import 'db.dart';
 import 'ids.dart';
 
@@ -10,7 +12,7 @@ const bandLabels = '(SELECT id, label FROM bands UNION ALL SELECT id, label FROM
 
 /// One grade of a scale.
 class ScaleBand {
-  const ScaleBand(this.id, this.label, this.min, this.max, this.points, {this.own = false});
+  const ScaleBand(this.id, this.label, this.min, this.max, this.points, {this.own = false, this.colour});
   final String id;
   final String label;
 
@@ -21,6 +23,9 @@ class ScaleBand {
 
   /// From the school's own scale.
   final bool own;
+
+  /// The swatch (0 to 47) chosen for the grade, or null: its colour comes from its place in the scale.
+  final int? colour;
 }
 
 /// The scale that grades a subject (or, with no subject, the overall grade) of a grade: the school's own when it has made one for it, else the curriculum's. Best first.
@@ -32,10 +37,10 @@ List<ScaleBand> scaleOf(Db db, String grade, String? subject) {
 /// The school's own bands in force for a grade and a subject, best first.
 List<ScaleBand> ownBands(Db db, String grade, String? subject) => [
   for (final r in db.select(
-    'SELECT id, label, min, max, points FROM school_bands WHERE grade = ? AND subject ${subject == null ? 'IS NULL' : '= ?'} AND retired IS NULL ORDER BY position',
+    'SELECT id, label, min, max, points, colour FROM school_bands WHERE grade = ? AND subject ${subject == null ? 'IS NULL' : '= ?'} AND retired IS NULL ORDER BY position',
     [bytesOf(grade), if (subject != null) bytesOf(subject)],
   ))
-    ScaleBand(hexOf(r['id']), (r['label'] as String?) ?? '', (r['min'] as int?) ?? 0, (r['max'] as int?) ?? 0, (r['points'] as int?) ?? 0, own: true),
+    ScaleBand(hexOf(r['id']), (r['label'] as String?) ?? '', (r['min'] as int?) ?? 0, (r['max'] as int?) ?? 0, (r['points'] as int?) ?? 0, own: true, colour: r['colour'] as int?),
 ];
 
 /// The curriculum's bands for a grade and a subject: the subject's own list when the curriculum has one, else the overall list. Best first.
@@ -44,13 +49,83 @@ List<ScaleBand> curriculumBands(Db db, String grade, String? subject) {
   if (c == null) return const [];
   List<ScaleBand> read(bool forSubject) => [
     for (final r in db.select(
-      'SELECT id, label, min, max, points FROM bands WHERE curriculum = ? AND subject ${forSubject ? '= ?' : 'IS NULL'} ORDER BY position',
+      'SELECT id, label, min, max, points, colour FROM bands WHERE curriculum = ? AND subject ${forSubject ? '= ?' : 'IS NULL'} ORDER BY position',
       [c, if (forSubject) bytesOf(subject!)],
     ))
-      ScaleBand(hexOf(r['id']), (r['label'] as String?) ?? '', (r['min'] as int?) ?? 0, (r['max'] as int?) ?? 0, (r['points'] as int?) ?? 0),
+      ScaleBand(hexOf(r['id']), (r['label'] as String?) ?? '', (r['min'] as int?) ?? 0, (r['max'] as int?) ?? 0, (r['points'] as int?) ?? 0, colour: r['colour'] as int?),
   ];
   final own = subject == null ? const <ScaleBand>[] : read(true);
   return own.isNotEmpty ? own : read(false);
+}
+
+/// The colours of the grades of a scale, looked up by label: the swatch chosen for each grade, or else the one its place in the scale gives, always the same.
+GradeColours coloursOf(List<ScaleBand> scale) => GradeColours([for (final b in scale) b.label], [for (final b in scale) b.colour]);
+
+/// The colours of the scale that grades a subject (or, with no subject, the overall grade) of a grade: the school's own, or else the curriculum's.
+GradeColours gradeColours(Db db, String grade, String? subject) => coloursOf(scaleOf(db, grade, subject));
+
+/// The colour of a grade a report shows. A report keeps the id of the band its grade came from (see above); the colour is the one the grade has on the scale in force for its
+/// grade and subject, so a grade looks the same everywhere, and when that scale has no such grade any more (the report was made by an earlier grading) the colour of the
+/// band the report points at, chosen or worked out from its place on its own scale. Many reports are asked in a row: each scale is read once.
+class BandColours {
+  BandColours(this.db);
+  final Db db;
+  final _scales = <String, GradeColours>{};
+  final _rows = <String, int?>{};
+  final _gradeOf = <String, String?>{};
+
+  /// The grade (hex) a class belongs to, or null.
+  String? gradeOfStream(Object? stream) {
+    if (stream == null) return null;
+    final k = stream is String ? stream : hexOf(stream);
+    return _gradeOf.putIfAbsent(k, () {
+      final g = db.value('SELECT grade FROM streams WHERE id = ?', [bytesOf(k)]);
+      return g == null ? null : hexOf(g);
+    });
+  }
+
+  /// The swatch of [label] for a [grade] (hex) and [subject] (hex, none for an overall grade); [band] is the id the report keeps (a blob or hex), or null.
+  int? of({String? grade, String? subject, String? label, Object? band}) {
+    if (label == null || label.isEmpty) return null;
+    if (grade != null) {
+      final c = _scales.putIfAbsent('$grade|${subject ?? ''}', () => gradeColours(db, grade, subject));
+      if (c.knows(label)) return c.swatchOf(label);
+    }
+    return band == null ? null : ofBand(band);
+  }
+
+  /// The swatch of one band row (the curriculum's or the school's own), or null when there is no such row.
+  int? ofBand(Object id) {
+    final k = id is String ? id : hexOf(id);
+    return _rows.putIfAbsent(k, () => _rowSwatch(bytesOf(k)));
+  }
+
+  int? _rowSwatch(Object id) {
+    final cur = db.select('SELECT curriculum, subject, label FROM bands WHERE id = ?', [id]);
+    List<ScaleBand> siblings;
+    String label;
+    if (cur.isNotEmpty) {
+      final r = cur.first;
+      label = (r['label'] as String?) ?? '';
+      siblings = [
+        for (final x in db.select('SELECT id, label, min, max, points, colour FROM bands WHERE curriculum = ? AND subject ${r['subject'] == null ? 'IS NULL' : '= ?'} ORDER BY position', [r['curriculum'], if (r['subject'] != null) r['subject']]))
+          ScaleBand(hexOf(x['id']), (x['label'] as String?) ?? '', (x['min'] as int?) ?? 0, (x['max'] as int?) ?? 0, (x['points'] as int?) ?? 0, colour: x['colour'] as int?),
+      ];
+    } else {
+      final own = db.select('SELECT grade, subject, label, retired FROM school_bands WHERE id = ?', [id]);
+      if (own.isEmpty) return null;
+      final r = own.first;
+      label = (r['label'] as String?) ?? '';
+      siblings = [
+        for (final x in db.select(
+          'SELECT id, label, min, max, points, colour FROM school_bands WHERE grade = ? AND subject ${r['subject'] == null ? 'IS NULL' : '= ?'} AND retired ${r['retired'] == null ? 'IS NULL' : '= ?'} ORDER BY position',
+          [r['grade'], if (r['subject'] != null) r['subject'], if (r['retired'] != null) r['retired']],
+        ))
+          ScaleBand(hexOf(x['id']), (x['label'] as String?) ?? '', (x['min'] as int?) ?? 0, (x['max'] as int?) ?? 0, (x['points'] as int?) ?? 0, own: true, colour: x['colour'] as int?),
+      ];
+    }
+    return coloursOf(siblings).swatchOf(label);
+  }
 }
 
 /// The band a score (hundredths of a percent) falls in on a scale, or null.

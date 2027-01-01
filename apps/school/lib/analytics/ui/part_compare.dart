@@ -28,7 +28,6 @@ class _ComparePartState extends State<ComparePart> {
     final env = widget.env, c = env.c, sel = env.sel;
     final gid = sel.grade;
     if (gid == null) return const SizedBox.shrink();
-    final v = Viz.of(context);
     final grade = c.ds.grade(gid)!;
     final sees = c.reach.everything || c.reach.seesGrade(gid) ? null : (String k) => c.reach.seesClass(k);
     final examsOfGrade = [for (final e in c.lens.comparable(gid).reversed) if (c.has(e.id, gid)) e];
@@ -119,7 +118,7 @@ class _ComparePartState extends State<ComparePart> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final r in result.rows) StackRow(label: r.label, sub: students(r.n), parts: bandParts(v, scale, r.bands)),
+                for (final r in result.rows) StackRow(label: r.label, sub: students(r.n), parts: bandParts(scale, r.bands)),
                 const SizedBox(height: 6),
                 BandKey(scale),
               ],

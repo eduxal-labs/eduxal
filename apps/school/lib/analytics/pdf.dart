@@ -3,6 +3,8 @@
 
 import 'dart:typed_data';
 
+import 'package:eduxal_core/eduxal_core.dart' show gradePrintColours, swatch;
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -30,15 +32,21 @@ final _line = PdfColor.fromInt(0xFFE2E5EA);
 final _blue = PdfColor.fromInt(0xFF0B5CAD);
 final _orange = PdfColor.fromInt(0xFFB35400);
 final _track = PdfColor.fromInt(0xFFE8EBEF);
-const _bandColours = [0xFF0072B2, 0xFF56B4E9, 0xFFF0B000, 0xFFD55E00];
+/// A screen colour as a PDF colour.
+PdfColor pdfColour(Color c) => PdfColor(c.r, c.g, c.b);
 
-PdfColor _band(int i, int n) {
-  if (n <= 1) return PdfColor.fromInt(_bandColours.first);
-  final t = i / (n - 1) * (_bandColours.length - 1);
-  final a = t.floor().clamp(0, 3), b = (a + 1).clamp(0, 3);
-  final x = PdfColor.fromInt(_bandColours[a]), y = PdfColor.fromInt(_bandColours[b]), f = t - a;
-  return PdfColor(x.red + (y.red - x.red) * f, x.green + (y.green - x.green) * f, x.blue + (y.blue - x.blue) * f);
+/// A grade on paper in its colour: a light tint with a line of the swatch and dark letters, so it reads in print and in grey. [swatchNumber] null gives a plain one.
+pw.Widget pdfGradeChip(String label, int? swatchNumber, {double size = 8, bool bold = true}) {
+  final p = swatchNumber == null ? null : gradePrintColours(swatchNumber);
+  return pw.Container(
+    padding: pw.EdgeInsets.symmetric(horizontal: size * 0.5, vertical: size * 0.15),
+    decoration: pw.BoxDecoration(color: p == null ? null : pdfColour(p.fill), border: p == null ? null : pw.Border.all(color: pdfColour(p.edge), width: 0.7), borderRadius: pw.BorderRadius.circular(size * 0.4)),
+    child: pw.Text(_t(label), maxLines: 1, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal, color: _ink)),
+  );
 }
+
+/// The colour of a grade on paper: its swatch, the same one the screen shows.
+PdfColor _swatch(Scale scale, Band b) => pdfColour(swatch(scale.swatchOf(b)));
 
 PdfColor _on(PdfColor c) => (0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) > 0.62 ? _ink : PdfColors.white;
 
@@ -165,9 +173,9 @@ pw.Widget _stack(String label, Scale scale, Map<String, int> counts, {String? su
                           flex: (counts[bands[i].id]! * 1000 / total).round().clamp(1, 1000),
                           child: pw.Container(
                             height: 16,
-                            color: _band(i, bands.length),
+                            color: _swatch(scale, bands[i]),
                             alignment: pw.Alignment.center,
-                            child: pw.Text(counts[bands[i].id]! * 20 < total ? '${counts[bands[i].id]}' : '${bands[i].label} ${counts[bands[i].id]}', maxLines: 1, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: _on(_band(i, bands.length)))),
+                            child: pw.Text(counts[bands[i].id]! * 20 < total ? '${counts[bands[i].id]}' : '${bands[i].label} ${counts[bands[i].id]}', maxLines: 1, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: _on(_swatch(scale, bands[i])))),
                           ),
                         ),
                   ],
@@ -183,7 +191,7 @@ pw.Widget _bandKey(Scale s) {
   return pw.Wrap(spacing: 10, runSpacing: 3, children: [
     for (var i = 0; i < bands.length; i++)
       pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-        pw.Container(width: 8, height: 8, color: _band(i, bands.length)),
+        pw.Container(width: 8, height: 8, color: _swatch(s, bands[i])),
         pw.SizedBox(width: 3),
         pw.Text('${bands[i].label} ${(bands[i].min / (s.unit == 100 ? 1 : 100)).round()}-${(bands[i].max / (s.unit == 100 ? 1 : 100)).round()}%', style: pw.TextStyle(fontSize: 7.5, color: _muted)),
       ]),
@@ -290,12 +298,10 @@ Future<Uint8List> _classPdf(Env env, GradeResult g, ClassResult cr, GradeResult?
   final doc = await _doc(school, 'Mark list', exName);
   final subs = c.subjects(env.sel.exam!, g.grade.id, cls: cr.cls.id).where((s) => cr.subjects[s.id]?.taken != null && cr.subjects[s.id]!.taken > 0).toList();
   final change = prev == null ? const <String, int>{} : studentChange(g, prev, cls: cr.cls.id);
-  final bands = g.scale.ordered();
   final heads = ['#', 'Student', for (final s in subs) s.name, 'Total', 'Mean', 'Grade', 'Pts', if (g.scale.ranks) 'Pos', if (prev != null) 'Chg'];
   PdfColor? tint(Band? b) {
-    final i = bands.indexWhere((x) => x.id == b?.id);
-    if (i < 0) return null;
-    final col = _band(i, bands.length);
+    if (b == null || g.scale.bands.every((x) => x.id != b.id)) return null;
+    final col = _swatch(g.scale, b);
     return PdfColor(col.red + (1 - col.red) * 0.72, col.green + (1 - col.green) * 0.72, col.blue + (1 - col.blue) * 0.72);
   }
   pw.Widget cell(String s, {bool left = false, PdfColor? bg, bool bold = false}) => pw.Container(

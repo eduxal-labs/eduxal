@@ -2716,6 +2716,12 @@
       "name": "position",
       "type": "int",
       "nullable": false
+     },
+     {
+      "n": 8,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -20298,6 +20304,12 @@
       "name": "retired",
       "type": "time",
       "nullable": true
+     },
+     {
+      "n": 10,
+      "name": "colour",
+      "type": "int",
+      "nullable": true
      }
     ]
    },
@@ -20338,7 +20350,7 @@
   "CREATE TABLE IF NOT EXISTS \"topics\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"lessons\" (\"id\" BLOB NOT NULL, \"topic\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"minutes\" INTEGER, \"position\" INTEGER NOT NULL, \"content\" BLOB, \"unreviewed\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"formats\" (\"id\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"code\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"marks\" INTEGER NOT NULL, \"weight\" INTEGER NOT NULL, \"term\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
-  "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"bands\" (\"id\" BLOB NOT NULL, \"curriculum\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"colour\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"terms\" (\"id\" BLOB NOT NULL, \"year\" INTEGER NOT NULL, \"number\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"starts\" INTEGER NOT NULL, \"ends\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"academic\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"year\", \"number\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"streams\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"name\" TEXT NOT NULL, \"year\" INTEGER NOT NULL, \"schedule\" BLOB, \"created\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"closed\" INTEGER, \"subject\" BLOB, \"kind\" INTEGER, \"adult\" INTEGER, \"colour\" INTEGER, PRIMARY KEY (\"id\"), UNIQUE (\"grade\", \"year\", \"name\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"allocations\" (\"id\" BLOB NOT NULL, \"stream\" BLOB NOT NULL, \"subject\" BLOB NOT NULL, \"teacher\" BLOB NOT NULL, \"weekly\" INTEGER NOT NULL, \"doubles\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"member\" BLOB, PRIMARY KEY (\"id\"), UNIQUE (\"stream\", \"subject\", \"teacher\")) WITHOUT ROWID",
@@ -20683,7 +20695,7 @@
   "CREATE TABLE IF NOT EXISTS \"promotions\" (\"id\" BLOB NOT NULL, \"key\" TEXT NOT NULL, \"kind\" INTEGER NOT NULL, \"period\" BLOB NOT NULL, \"state\" INTEGER NOT NULL, \"due\" INTEGER NOT NULL, \"made\" INTEGER NOT NULL, \"staff\" BLOB, \"ran\" INTEGER, \"undone\" INTEGER, \"auto\" INTEGER NOT NULL, \"updated\" INTEGER NOT NULL, \"streams\" TEXT, PRIMARY KEY (\"id\"), UNIQUE (\"key\")) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS \"promotion_items\" (\"run\" BLOB NOT NULL, \"student\" BLOB NOT NULL, \"kind\" INTEGER NOT NULL, \"why\" INTEGER NOT NULL, \"was\" BLOB NOT NULL, \"grade\" BLOB, \"name\" TEXT, \"year\" INTEGER, \"to\" BLOB, \"mean\" INTEGER, \"marks\" INTEGER NOT NULL, \"of\" INTEGER NOT NULL, \"hand\" INTEGER NOT NULL, \"done\" INTEGER NOT NULL, \"made\" INTEGER, PRIMARY KEY (\"run\", \"student\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"promotion_items_run\" ON \"promotion_items\" (\"run\")",
-  "CREATE TABLE IF NOT EXISTS \"school_bands\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"retired\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS \"school_bands\" (\"id\" BLOB NOT NULL, \"grade\" BLOB NOT NULL, \"subject\" BLOB, \"label\" TEXT NOT NULL, \"min\" INTEGER NOT NULL, \"max\" INTEGER NOT NULL, \"points\" INTEGER NOT NULL, \"position\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL, \"retired\" INTEGER, \"colour\" INTEGER, PRIMARY KEY (\"id\")) WITHOUT ROWID",
   "CREATE INDEX IF NOT EXISTS \"school_bands_grade_subject\" ON \"school_bands\" (\"grade\", \"subject\")"
  ]
 }

@@ -7,13 +7,13 @@ import 'model.dart';
 /// The key of a grade's own scale in a dataset's scales.
 String gradeScaleKey(String grade) => 'g:$grade';
 
-/// Rows of the school's bands in force: (grade, subject or null, id, label, min, max, points, position), best first. `base` are the curriculum scales by curriculum id and
+/// Rows of the school's bands in force: (grade, subject or null, id, label, min, max, points, position, colour), best first. `base` are the curriculum scales by curriculum id and
 /// `curriculumOf` says which curriculum a grade belongs to.
 Map<String, Scale> schoolScales(List<List<Object?>> rows, Map<String, Scale> base, Map<String, String> curriculumOf) {
   final byGrade = <String, List<Band>>{};
   for (final r in rows) {
     final grade = r[0] as String? ?? '';
-    (byGrade[grade] ??= []).add(Band(r[2] as String? ?? '', r[3] as String? ?? '', (r[4] as num?)?.toInt() ?? 0, (r[5] as num?)?.toInt() ?? 0, (r[6] as num?)?.toInt() ?? 0, (r[7] as num?)?.toInt() ?? 0, r[1] as String?));
+    (byGrade[grade] ??= []).add(Band(r[2] as String? ?? '', r[3] as String? ?? '', (r[4] as num?)?.toInt() ?? 0, (r[5] as num?)?.toInt() ?? 0, (r[6] as num?)?.toInt() ?? 0, (r[7] as num?)?.toInt() ?? 0, r[1] as String?, r.length > 8 ? (r[8] as num?)?.toInt() : null));
   }
   final out = <String, Scale>{};
   for (final e in byGrade.entries) {

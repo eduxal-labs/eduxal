@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../analytics/pdf.dart' show pdfGradeChip;
 import '../ui/kit.dart';
 import '../exams/report_parts.dart';
 import 'children_data.dart';
@@ -44,7 +45,7 @@ Future<Uint8List> reportPdf({
   final line = PdfColor.fromInt(0xFFE5E7EB);
   final teal = PdfColor.fromInt(0xFF00897B);
   String pct(int? x) => x == null ? '-' : r.score(x);
-  pw.Widget tile(String label, String value, String note) => pw.Expanded(
+  pw.Widget tile(String label, String value, String note, {pw.Widget? big}) => pw.Expanded(
     child: pw.Container(
       margin: const pw.EdgeInsets.symmetric(horizontal: 4),
       padding: const pw.EdgeInsets.all(10),
@@ -54,7 +55,7 @@ Future<Uint8List> reportPdf({
         children: [
           pw.Text(label.toUpperCase(), style: pw.TextStyle(fontSize: 8, color: muted, letterSpacing: 0.6)),
           pw.SizedBox(height: 4),
-          pw.Text(_latin(value), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: ink)),
+          big ?? pw.Text(_latin(value), style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: ink)),
           pw.Text(_latin(note), style: pw.TextStyle(fontSize: 8, color: muted)),
         ],
       ),
@@ -114,7 +115,7 @@ Future<Uint8List> reportPdf({
         pw.Row(
           children: [
             tile('Mean', r.meanText.replaceAll('—', '-'), 'Overall'),
-            tile('Grade', r.band.isEmpty ? '-' : r.band, 'Overall'),
+            tile('Grade', r.band.isEmpty ? '-' : r.band, 'Overall', big: r.band.isEmpty ? null : pw.Align(alignment: pw.Alignment.centerLeft, child: pdfGradeChip(r.band, r.bandSwatch, size: 16))),
             tile('Position', r.rank == null ? '-' : '${r.rank} of ${r.cohort ?? '-'}', r.rank == null ? 'Not ranked' : 'In ${kid.cls}'),
             tile('Attendance', '${att.pct}%', att.absent == 0 ? 'No days absent' : '${att.absent} ${att.absent == 1 ? 'day' : 'days'} absent'),
           ],
@@ -123,7 +124,7 @@ Future<Uint8List> reportPdf({
         pw.TableHelper.fromTextArray(
           headers: const ['Subject', 'Score', 'Grade', 'Teacher', 'Comment'],
           data: [
-            for (final l in lines) [_latin(l.subject), pct(l.score), _latin(l.band), _latin(l.teacher), _latin(l.comment)],
+            for (final l in lines) [_latin(l.subject), pct(l.score), l.band.isEmpty ? '' : pdfGradeChip(_latin(l.band), l.swatch, size: 8.5), _latin(l.teacher), _latin(l.comment)],
           ],
           border: pw.TableBorder(horizontalInside: pw.BorderSide(color: line), bottom: pw.BorderSide(color: line)),
           headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: muted),

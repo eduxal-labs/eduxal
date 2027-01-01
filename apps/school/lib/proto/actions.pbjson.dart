@@ -8237,6 +8237,18 @@ const SettingsGrading_RowsItem$json = {
     {'1': 'min', '3': 2, '4': 1, '5': 18, '10': 'min'},
     {'1': 'max', '3': 3, '4': 1, '5': 18, '10': 'max'},
     {'1': 'points', '3': 4, '4': 1, '5': 18, '10': 'points'},
+    {
+      '1': 'colour',
+      '3': 5,
+      '4': 1,
+      '5': 18,
+      '9': 0,
+      '10': 'colour',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_colour'},
   ],
 };
 
@@ -8244,9 +8256,10 @@ const SettingsGrading_RowsItem$json = {
 final $typed_data.Uint8List settingsGradingDescriptor = $convert.base64Decode(
     'Cg9TZXR0aW5nc0dyYWRpbmcSFAoFZ3JhZGUYASABKAxSBWdyYWRlEh0KB3N1YmplY3QYAiABKA'
     'xIAFIHc3ViamVjdIgBARI+CgRyb3dzGAMgAygLMiouZWR1eGFsLnNjaG9vbC52MS5TZXR0aW5n'
-    'c0dyYWRpbmcuUm93c0l0ZW1SBHJvd3MaXAoIUm93c0l0ZW0SFAoFbGFiZWwYASABKAlSBWxhYm'
-    'VsEhAKA21pbhgCIAEoElIDbWluEhAKA21heBgDIAEoElIDbWF4EhYKBnBvaW50cxgEIAEoElIG'
-    'cG9pbnRzQgoKCF9zdWJqZWN0');
+    'c0dyYWRpbmcuUm93c0l0ZW1SBHJvd3MahAEKCFJvd3NJdGVtEhQKBWxhYmVsGAEgASgJUgVsYW'
+    'JlbBIQCgNtaW4YAiABKBJSA21pbhIQCgNtYXgYAyABKBJSA21heBIWCgZwb2ludHMYBCABKBJS'
+    'BnBvaW50cxIbCgZjb2xvdXIYBSABKBJIAFIGY29sb3VyiAEBQgkKB19jb2xvdXJCCgoIX3N1Ym'
+    'plY3Q=');
 
 @$core.Deprecated('Use settingsGradingCopyDescriptor instead')
 const SettingsGradingCopy$json = {
