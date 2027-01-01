@@ -88,7 +88,7 @@ class FeesIndex extends StatelessWidget {
       tables: feesTables,
       query: (db, s) => FeesData(db, scope),
       builder: (context, d) => Group(
-        title: 'Fees',
+        title: '',
         top: 18,
         children: [
           for (final x in feesSections(d, School.of(context)))

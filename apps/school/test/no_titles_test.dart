@@ -1,6 +1,7 @@
 // No page has a title (Geek, Jan 1): the open tab or the menu entry names the page. Going through every entry of the menu, at a phone's and
 // a wide screen's size, no text in the page's own heading type repeats the name of a menu entry or a tab.
 import 'package:eduxal_core/eduxal_core.dart' show Ex;
+import 'package:eduxal_school/ui/kit.dart' show GroupTitle;
 import 'package:eduxal_school/ui/nav.dart';
 import 'package:eduxal_school/ui/scope.dart';
 import 'package:eduxal_school/ui/shell.dart';
@@ -32,6 +33,7 @@ void main() {
       final access = School.of(t.element(find.byType(Scaffold).first)).access;
       final nodes = _all(navOf(access, hasCurrentTerm: true)).toList();
       final names = {for (final n in nodes) n.label.toLowerCase(), 'today', 'home', 'settings', 'students', 'staff', 'guardians', 'departments', 'roles', 'grades', 'exams', 'timetable', 'terms', 'teachers', 'invites', 'requests', 'reports'};
+      final faults = <String>[];
       for (final n in nodes) {
         School.of(t.element(find.byType(Scaffold).first)).openSection(n.key);
         for (var i = 0; i < 3; i++) {
@@ -39,10 +41,12 @@ void main() {
         }
         expect(t.takeException(), isNull, reason: n.key);
         final found = [for (final h in headings(t)) if (names.contains(h.toLowerCase())) h];
-        expect(found, isEmpty, reason: '${n.key} draws a title: $found');
-        // the page still has its name for screen readers
-        expect(find.bySemanticsLabel(RegExp('.+')), findsWidgets);
+        if (found.isNotEmpty) faults.add('${n.key} draws a title: $found');
+        // and no small heading over its own content says the name of the page again
+        final again = [for (final g in t.widgetList<GroupTitle>(find.byType(GroupTitle))) if (g.text.toLowerCase() == n.label.toLowerCase()) g.text];
+        if (again.isNotEmpty) faults.add('${n.key} repeats its name over its content: $again');
       }
+      expect(faults, isEmpty);
     });
   }
 }

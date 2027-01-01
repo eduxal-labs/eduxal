@@ -183,13 +183,13 @@ class ExamsArea extends StatelessWidget {
                     ),
                 ],
                 empty: Group(
-                  title: 'Exams',
+                  title: '',
                   empty: 'No exams this term yet.',
                   trailing: s.access.anywhere('exams', 'create') ? PlusButton(tooltip: 'New exam', onPressed: () => startNewExam(context, term: termId, termName: term), make: Make('exams', context: {if (termId != null) 'term': termId.toString()})) : null,
                   children: const [],
                 ),
                 builder: (context, rows, sel) => Group(
-                  title: 'Exams',
+                  title: '',
                   trailing: s.access.anywhere('exams', 'create')
                       ? PlusButton(
                           tooltip: 'New exam',

@@ -139,8 +139,7 @@ class NoticesGroup extends StatelessWidget {
               ),
           ],
           builder: (context, shown, sel) => Group(
-            title: 'Notices',
-            count: shown.length,
+            title: '',
             top: top,
             empty: all ? 'No notices right now.' : null,
             children: [for (final n in shown) SelectableItem(id: hexOf(n['id']), item: item(n))],
